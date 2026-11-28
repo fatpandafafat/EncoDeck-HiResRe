@@ -3,21 +3,21 @@
   "components": [
     {
       "id": "lhdc",
-      "version": "0.8.8-r15",
-      "tag": "lhdc-v0.8.8-r15",
+      "version": "0.8.8-r16",
+      "tag": "lhdc-v0.8.8-r16",
       "interface": 1,
       "minApp": "1.11.0",
       "source": {
         "repository": "https://github.com/fatpandafafat/LHDC-Win",
-        "commit": "7e322caa6676c6b484b3daff109657e3961daf19",
+        "commit": "0604c74c1fe8cf27044102c0aeb37daff2a265d0",
         "release": "0.8.8"
       },
       "packages": [
         {
           "architecture": "x64",
-          "file": "EncoDeck-LHDC-0.8.8-r15-win-x64.zip",
-          "size": 124384587,
-          "sha256": "fd8ddfd0a84b3827d09e7dd5342d11c6aef82bd2f76686ebcc90ef88b69b660c"
+          "file": "EncoDeck-LHDC-0.8.8-r16-win-x64.zip",
+          "size": 110736759,
+          "sha256": "ab8a20193fb42bd2ea8ef93c13d37820c0fde043c8db6e4576174fc43c4357d9"
         }
       ]
     }

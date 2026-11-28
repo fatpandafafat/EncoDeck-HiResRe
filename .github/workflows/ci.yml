@@ -108,8 +108,12 @@ jobs:
           # A pre-release (1.11.0-beta.1) keeps its suffix; a CI build is ci.<run>.
           $suffix = if (-not $env:RELEASE_VERSION) { "ci.$env:GITHUB_RUN_NUMBER" } elseif ($env:RELEASE_VERSION -match '-(.+)$') { $Matches[1] } else { '' }
           dotnet publish src/EncoDeck.App -c Release -r win-x64 -p:Platform=x64 -p:VersionSuffix=$suffix -o artifacts/EncoDeck-win-x64
+          # The installer's shared-runtime variant (installer/fluentsetup.json): setup installs it where .NET 10 and the
+          # Windows App Runtime are already present.
+          dotnet publish src/EncoDeck.App -c Release -r win-x64 -p:Platform=x64 -p:VersionSuffix=$suffix -p:SelfContained=false -p:WindowsAppSDKSelfContained=false -o artifacts/EncoDeck-win-x64-shared
           dotnet publish tools/EncoDeck.Probe -c Release -r win-x64 --self-contained -p:VersionSuffix=$suffix -o artifacts/EncoDeck.Probe-win-x64
           Copy-Item LICENSE, THIRD_PARTY_NOTICES.md, README.md, README_EN.md artifacts/EncoDeck-win-x64/
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md, README.md, README_EN.md artifacts/EncoDeck-win-x64-shared/
           Copy-Item LICENSE artifacts/EncoDeck.Probe-win-x64/
           foreach ($f in 'EncoDeck.exe', 'EncoDeck.pri', 'Microsoft.WindowsAppRuntime.dll', 'Microsoft.ui.xaml.dll', 'EncoDeck.LeHook.dll') {
             if (-not (Test-Path "artifacts/EncoDeck-win-x64/$f")) { throw "Missing $f in publish output" }
@@ -133,6 +137,7 @@ jobs:
         run: |
           # Own code only (app, libraries, LE Audio hook, Probe); .NET / Windows App SDK / NuGet files are not ours.
           & $env:CODESIGN_SIGN -Root artifacts/EncoDeck-win-x64 -Path 'EncoDeck*.exe', 'EncoDeck*.dll' -Description 'EncoDeck' -DescriptionUrl 'https://github.com/fatpandafafat/EncoDeck-HiResRe'
+          & $env:CODESIGN_SIGN -Root artifacts/EncoDeck-win-x64-shared -Path 'EncoDeck*.exe', 'EncoDeck*.dll' -Description 'EncoDeck' -DescriptionUrl 'https://github.com/fatpandafafat/EncoDeck-HiResRe'
           & $env:CODESIGN_SIGN -Root artifacts/EncoDeck.Probe-win-x64 -Path 'EncoDeck*.exe', 'EncoDeck*.dll' -Description 'EncoDeck Probe' -DescriptionUrl 'https://github.com/fatpandafafat/EncoDeck-HiResRe'
 
       - name: Zip
@@ -225,12 +230,21 @@ jobs:
   # User management → Microsoft Entra applications, role Manager). Without them the job is skipped.
   # Also runnable by hand (Actions → CI → Run workflow) to resubmit the version in Directory.Build.props.
   store:
-    # Pre-releases (1.11.0-beta.1) are GitHub-only; the Store gets stable versions.
-    if: (needs.version.outputs.release == 'true' && !contains(needs.version.outputs.version, '-')) || github.event_name == 'workflow_dispatch'
-    needs: [version, build-test]
+    # Pre-releases (1.11.0-beta.1) are GitHub-only; the Store gets stable versions. A release reaches the Store only
+    # after its GitHub release was published (component pins verified, installer signed): never a version that failed
+    # there. A run by hand has no release job to wait for (it is skipped, hence !cancelled()) and submits main only.
+    if: >-
+      ${{ !cancelled() && needs.build-test.result == 'success' && (
+        (needs.version.outputs.release == 'true' && !contains(needs.version.outputs.version, '-') && needs.release.result == 'success')
+        || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+    needs: [version, build-test, release]
     runs-on: windows-latest
+    # Keep the STORE_* secrets in this environment and limit it to main and v* tags (repository settings →
+    # Environments), as "codesign" is: a run from any other branch then cannot read them at all.
+    environment: store
     env:
       STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+      RELEASE_VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         if: env.STORE_TENANT_ID != ''
@@ -246,7 +260,8 @@ jobs:
         run: |
           dotnet restore src/EncoDeck.App
           $props = Get-Content Directory.Build.props -Raw
-          $version = if ('${{ needs.version.outputs.version }}') { '${{ needs.version.outputs.version }}' } else { [regex]::Match($props, '<VersionPrefix>([^<]+)</VersionPrefix>').Groups[1].Value }
+          # Through the environment, not pasted into the script: the value comes from CHANGELOG.md or a tag name.
+          $version = if ($env:RELEASE_VERSION) { $env:RELEASE_VERSION } else { [regex]::Match($props, '<VersionPrefix>([^<]+)</VersionPrefix>').Groups[1].Value }
           ./build/build-msix.ps1 -SkipTests -Version $version
           # Keep the upload apart from the build output.
           New-Item -ItemType Directory -Force artifacts/store | Out-Null

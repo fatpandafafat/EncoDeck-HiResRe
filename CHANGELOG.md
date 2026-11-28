@@ -4,6 +4,237 @@
 
 This file records the user-visible changes of every EncoDeck version (Keep a Changelog, Semantic Versioning). Since 1.15.0 each version lists the Chinese notes first and the English ones below the divider.
 
+## [1.18.0-hires] - 2026-11-28 · 合并上游 1.18.0：设置重新分类、分段式降噪控件、安全加固 / Merged upstream 1.18.0: settings regrouped, segmented noise controls, hardening
+
+### 新增
+
+- 新增“连接”页：设备双连（已配对设备、优先设备）、Swift Pair 快速配对和 2.4G 勿扰集中在这里（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）。
+
+### 改进
+
+- 各品牌耳机的设置按用途分到“音效”“控制”等页面的卡片中，取代原来的“更多设置”；耳机没有的设置整张卡片隐藏（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）。
+- 降噪档位和子模式改为分段按钮，切换立即生效并平滑过渡；只有耳机迟迟未确认时才显示转圈（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）。
+- 各品牌设置写入期间控件暂时停用，失败时只恢复这一项并显示原因。
+- 应用内更新在运行安装程序前校验哈希和数字签名；BlueCaster 连接和 LHDC 部署增加安全校验。
+- 空闲或窗口不可见时减少后台轮询和界面刷新；日志文件限制大小并保留最近 7 天。
+- EDIFIER W830NB 经 BlueCaster 以 LHDC 连接时无法切换空间音效，提示会说明原因（[#18](https://github.com/TIANLI0/EncoDeck/issues/18)）。
+- 实验室的 LE Audio 码率改进了自动恢复方式，之前应用过的请重新点一次“应用”。
+
+### 修复
+
+- 拖动滑块后立即切换页面或退出，改动不再丢失。
+- 蓝牙驱动重置或适配器重新插拔后，设备列表会自动恢复。
+- 连接过程中耳机断开时，状态不再长时间停在“重连中”。
+- 其他若干稳定性问题。
+
+### 保持
+
+- LHDC 的耳机 Hi-Res 开关、实时码率显示与自适应换挡策略保持不变，组件升到 0.8.8-r16（耳机端点默认关闭空间音效、断连自动暂停播放）。
+
+---
+
+### Added
+### Improved
+
+- Every brand's settings are sorted by purpose into cards on the Sound, Controls and other pages, replacing the old "More settings" list; cards for settings the earbuds don't have are hidden ([#16](https://github.com/TIANLI0/EncoDeck/issues/16)).
+- Noise levels and sub-modes are now segmented buttons that apply at once with smooth transitions; a spinner appears only when the earbuds are slow to confirm ([#16](https://github.com/TIANLI0/EncoDeck/issues/16)).
+- While a setting is being written its control is disabled; if the write fails, only that setting is restored and the reason is shown.
+- In-app updates check the hash and digital signature before running the installer; the BlueCaster connection and LHDC deployment gained security checks.
+- Less background polling and rendering when idle or when the window is hidden; log files are size-limited and kept for 7 days.
+- When EDIFIER W830NB refuses spatial sound over LHDC through BlueCaster, the message explains why ([#18](https://github.com/TIANLI0/EncoDeck/issues/18)).
+- The Labs LE Audio bitrate restores your choice in a new way; if you had applied one, press Apply once more.
+
+### Fixed
+
+- Slider changes are no longer lost when you switch pages or quit right after dragging.
+- The device list recovers on its own after a Bluetooth driver reset or adapter re-plug.
+- If the earbuds disconnect while connecting, the status no longer stays on "Reconnecting" for long.
+- Various other reliability fixes.
+
+### Kept
+
+- The LHDC earbud Hi-Res switch, the live bitrate and the adaptive ladder stay as they are; the component moves to 0.8.8-r16 (the headphone endpoint turns spatial audio off by default and the media pauses when the link drops).
+
+## [1.18.0] - 2026-11-26 · 设置重新分类与分段式降噪控件 / Settings regrouped and segmented noise controls
+### 新增
+
+- 新增“连接”页：设备双连（已配对设备、优先设备）、Swift Pair 快速配对和 2.4G 勿扰集中在这里（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）。
+
+### 改进
+
+- 各品牌耳机的设置按用途分到“音效”“控制”等页面的卡片中，取代原来的“更多设置”；耳机没有的设置整张卡片隐藏（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）。
+- 降噪档位和子模式改为分段按钮，切换立即生效并平滑过渡；只有耳机迟迟未确认时才显示转圈（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）。
+- 各品牌设置写入期间控件暂时停用，失败时只恢复这一项并显示原因。
+- 应用内更新在运行安装程序前校验哈希和数字签名；BlueCaster 连接和 LHDC 部署增加安全校验。
+- 空闲或窗口不可见时减少后台轮询和界面刷新；日志文件限制大小并保留最近 7 天。
+- EDIFIER W830NB 经 BlueCaster 以 LHDC 连接时无法切换空间音效，提示会说明原因（[#18](https://github.com/TIANLI0/EncoDeck/issues/18)）。
+- 实验室的 LE Audio 码率改进了自动恢复方式，之前应用过的请重新点一次“应用”。
+
+### 修复
+
+- 拖动滑块后立即切换页面或退出，改动不再丢失。
+- 蓝牙驱动重置或适配器重新插拔后，设备列表会自动恢复。
+- 连接过程中耳机断开时，状态不再长时间停在“重连中”。
+- 其他若干稳定性问题。
+
+---
+
+### Added
+- A new Connections page brings together dual connection (paired devices, preferred device), Swift Pair and 2.4 GHz do not disturb ([#16](https://github.com/TIANLI0/EncoDeck/issues/16)).
+
+### Improved
+
+- Every brand's settings are sorted by purpose into cards on the Sound, Controls and other pages, replacing the old "More settings" list; cards for settings the earbuds don't have are hidden ([#16](https://github.com/TIANLI0/EncoDeck/issues/16)).
+- Noise levels and sub-modes are now segmented buttons that apply at once with smooth transitions; a spinner appears only when the earbuds are slow to confirm ([#16](https://github.com/TIANLI0/EncoDeck/issues/16)).
+- While a setting is being written its control is disabled; if the write fails, only that setting is restored and the reason is shown.
+- In-app updates check the hash and digital signature before running the installer; the BlueCaster connection and LHDC deployment gained security checks.
+- Less background polling and rendering when idle or when the window is hidden; log files are size-limited and kept for 7 days.
+- When EDIFIER W830NB refuses spatial sound over LHDC through BlueCaster, the message explains why ([#18](https://github.com/TIANLI0/EncoDeck/issues/18)).
+- The Labs LE Audio bitrate restores your choice in a new way; if you had applied one, press Apply once more.
+
+### Fixed
+
+- Slider changes are no longer lost when you switch pages or quit right after dragging.
+- The device list recovers on its own after a Bluetooth driver reset or adapter re-plug.
+- If the earbuds disconnect while connecting, the status no longer stays on "Reconnecting" for long.
+- Various other reliability fixes.
+
+## [1.18.0-beta.3] - 2026-11-24 · 安全加固与稳定性 / Hardening and reliability
+
+### 改进
+
+- 实验室的 LE Audio 码率：自动恢复用的计划任务不再运行 EncoDeck 本身，只运行系统自带的 `rundll32` 和 `%ProgramData%\EncoDeck\LeHook\` 里的组件副本；该文件夹改为只有管理员可以改动。已经应用过的选择请重新点一次“应用”以换成新的任务。Windows 更新改动了 LE Audio 相关代码后，自动恢复会失败，同样需要重新“应用”。
+- 应用内更新：发布页没有提供 SHA-256 时不再下载；运行安装程序前会重新校验文件并检查数字签名，签名者须与当前安装的 EncoDeck 一致。
+- 连接 BlueCaster 时确认对方属于当前用户、管理员或系统，并且不再允许它以你的身份操作。
+- LHDC：每次以管理员权限部署前，按组件自带的清单校验所有文件；运行时被改动时拒绝部署，需重新安装组件。
+- 漫步者、vivo、小米、索尼、Nothing、Google、Bose、三星、森海塞尔、荣耀、EarFun、水月雨、AKG 等品牌：设置写入期间对应控件会暂时停用，失败时只恢复这一项原来的值并显示原因。
+- 没有可关注的设备时，后台不再定时检查编码和驱动状态；主窗口最小化或不可见时，首页的耳机模型停止刷新，3D 模型自动旋转的刷新降到约 30 帧。
+- 设置页的滑块停手后才保存一次；改动无关设置时不再重新注册全局快捷键、重建耳机选项。
+- 日志文件单个上限 20 MB，超出后续写到新文件，保留最近 7 天；后台线程出错导致退出时会留下日志。
+
+### 修复
+
+- 拖动 EQ、低音、提示音量等滑块后立刻切换页面、关闭窗口或退出，改动不再丢失。
+- OPPO：切换内置 EQ 预设失败后，之前选中的自定义 EQ 不再显示为未选中。
+- 蓝牙驱动重置、适配器重新插拔或被其他程序接管后，设备列表不再停住，会自动恢复。
+- 连接控制通道的过程中耳机断开，状态不再停在“重连中”最长 30 秒；此时点“重试”也会立即生效。
+- 其他品牌耳机每收到一条数据就刷新一次界面和缓存的问题。
+- 头戴式耳机的低电量通知不再写成“左耳”。
+- 开启左右声道校准后长时间播放时，系统音频对象不再堆积。
+- 日志文件一次写入失败后，本次运行不再停止记录。
+- BlueCaster 断开的瞬间发出的操作不再报内部错误。
+
+---
+
+### Improved
+
+- Labs LE Audio bitrate: the scheduled task that restores your choice no longer runs EncoDeck itself, only Windows' own `rundll32` with the component copy in `%ProgramData%\EncoDeck\LeHook\`, a folder that only administrators can now change. If you had applied a choice, press Apply once more to switch to the new task. After a Windows update that changes the LE Audio code the automatic restore fails and Apply is needed again as well.
+- In-app updates: nothing is downloaded when the release publishes no SHA-256; before the installer runs, the file is checked again and its digital signature must come from the same publisher as the installed EncoDeck.
+- When connecting to BlueCaster, EncoDeck checks that it belongs to you, an administrator or the system, and no longer lets it act on your behalf.
+- LHDC: before every deployment with administrator rights, all files are checked against the list the component ships; an altered runtime is refused and has to be installed again.
+- EDIFIER, vivo, Xiaomi, Sony, Nothing, Google, Bose, Samsung, Sennheiser, HONOR, EarFun, MOONDROP, AKG and others: a control is disabled while its setting is being written, and a failed write restores only that setting and says why.
+- With no device to watch, the background checks of the codec and driver state stop; while the main window is minimized or hidden the earbud model on the home page stops refreshing, and the 3D model's idle rotation is drawn at about 30 frames per second.
+- Sliders on the Settings page save once after you stop; changing an unrelated setting no longer re-registers global hotkeys or rebuilds the earbud options.
+- A log file is capped at 20 MB and continues in a new file, with the last 7 days kept; a crash on a background thread now leaves a log entry.
+
+### Fixed
+
+- Dragging the EQ, bass or prompt volume slider and immediately switching pages, closing the window or exiting no longer loses the change.
+- OPPO: after a built-in EQ preset fails to apply, the custom EQ you had selected no longer shows as deselected.
+- After a Bluetooth driver reset, an adapter being unplugged and plugged back in, or another program taking the adapter, the device list no longer freezes and recovers by itself.
+- When the earbuds drop while the control channel is being opened, the status no longer stays on "Reconnecting" for up to 30 seconds; Retry now takes effect at once too.
+- Other brands' earbuds refreshed the interface and the cache for every piece of data received.
+- The low-battery notification for headphones no longer says "Left".
+- System audio objects no longer pile up during long playback with left/right calibration on.
+- File logging no longer stops for the rest of the session after a single failed write.
+- An action sent at the moment BlueCaster disconnects no longer reports an internal error.
+
+## [1.18.0-beta.2] - 2026-11-23 · 设置重新分类与新的“连接”页 / Settings regrouped and a new Connections page
+
+### 新增
+
+- 新增“连接”页：设备双连（已配对设备列表、优先设备）从“控制”页移到这里，另有“连接设置”卡片放 Swift Pair 快速配对和 2.4G 勿扰（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）。
+
+### 改进
+
+- 各品牌耳机的设置按用途分到所在页面的卡片中，取代原来的“更多设置”（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）：
+  - “音效”页新增“聆听”（场景模式、环绕、智能音量调节）和“音质”（Hi-Res、LDAC、aptX Adaptive / Lossless、LC3、DSEE、左右声道互换、增益）。
+  - “控制”页依次为耳机控制（手势之后是触控操作 / 触控锁、按键分配、快捷语音指令）、游戏模式、“佩戴与通话”（佩戴检测、入睡暂停音乐播放、Speak-to-Chat、自动接听、通话麦克风）、点头摇头控制、贴合度检测、查找耳机和“通用”（提示音与音量、指示灯、自动关机）。
+  - Sony 的环境声级别移到首页降噪卡片中。
+  - 耳机没有的设置整张卡片隐藏；某页没有任何可用设置时显示说明，不再出现只有标题的空卡片。
+- 分段按钮和底槽改用 Windows 控件的标准圆角，不再是圆润的胶囊形（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）。
+- 切换降噪模式、档位或子模式后，只有耳机超过约 0.7 秒仍未确认时才显示转圈，正常切换不再每次闪一下；降噪标题旁重复的转圈已去掉（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）。
+- EDIFIER W830NB 经 BlueCaster 以 LHDC 连接时拒绝切换到空间音效，提示现在说明原因，并建议在 BlueCaster 中改用 SBC（[#18](https://github.com/TIANLI0/EncoDeck/issues/18)）。
+
+---
+
+### Added
+
+- A new Connections page: dual connection (the paired-device list and the preferred device) moves here from the Controls page, with a Connection settings card for Swift Pair and 2.4 GHz do not disturb ([#16](https://github.com/TIANLI0/EncoDeck/issues/16)).
+
+### Improved
+
+- Every brand's settings are sorted by purpose into cards on the page they belong to, replacing the old "More settings" list ([#16](https://github.com/TIANLI0/EncoDeck/issues/16)):
+  - The Sound page gains Listening (scene, surround, smart volume) and Audio quality (Hi-Res, LDAC, aptX Adaptive / Lossless, LC3, DSEE, swap left / right channels, gain).
+  - The Controls page shows earbud controls (gestures, then touch controls / touch lock, button assignments and voice commands), game mode, Wear and calls (in-ear detection, pause when asleep, Speak-to-Chat, auto-answer calls, call microphone), head nodding/shaking control, the earbud fit test, find my earbuds and General (alert sound and its volume, indicator light, auto power off).
+  - Sony's ambient sound level moves into the noise control card on the home page.
+  - Cards for settings the earbuds don't have are hidden; a page with nothing to set says so instead of showing an empty card.
+- Segmented buttons and their track use the standard Windows control corner radius instead of a rounded pill ([#16](https://github.com/TIANLI0/EncoDeck/issues/16)).
+- After changing the noise mode, level or sub-mode, a spinner appears only if the earbuds take longer than about 0.7 s to confirm, so normal changes no longer flash one; the duplicate spinner by the noise control title is gone ([#16](https://github.com/TIANLI0/EncoDeck/issues/16)).
+- When EDIFIER W830NB refuses spatial sound over LHDC through BlueCaster, the message now says why and suggests switching to SBC in BlueCaster ([#18](https://github.com/TIANLI0/EncoDeck/issues/18)).
+
+## [1.18.0-beta.1] - 2026-11-20 · 分段式降噪控件 / Segmented noise controls
+
+### 改进
+
+- 降噪档位、子模式（如 EarFun 的降噪子模式和手动档位）改为分段按钮：同一组选项放在一条底槽里，选中标记会滑到新选项（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）。
+- 切换降噪模式、档位或子模式时立即显示新选择，并转圈直到耳机确认；耳机未采用时回到它实际所处的选项。
+- 切换降噪模式时，下面的档位和子模式行立即换成新模式的（显示上次在该模式下的选择），出现和收起时平滑过渡，卡片高度不再跳动。
+
+---
+
+### Improved
+
+- Noise levels and sub-modes (such as EarFun's noise cancelling sub-modes and manual levels) are now segmented buttons: the options share one track and the selection slides to the new one ([#16](https://github.com/TIANLI0/EncoDeck/issues/16)).
+- Changing the noise mode, level or sub-mode shows the new choice at once, with a spinner until the earbuds confirm it; if they keep another setting, the selection returns to it.
+- When the noise mode changes, the level and sub-mode rows below switch to the new mode's at once (showing the choice last used in it), and they appear and disappear smoothly instead of making the card jump.
+
+## [1.17.0] - 2026-11-19 · BlueCaster 连接控制与精简安装 / BlueCaster connection control and a compact install
+
+### 新增
+
+- 经 BlueCaster 连接的耳机也可以在快捷面板、首页和“设备”页“断开此电脑”（停止 BlueCaster 到耳机的推流，EncoDeck 随后不再控制它）和“连接此电脑”（启动 BlueCaster 中这副耳机的连接配置，后台未运行时先启动后台）。只在 BlueCaster 中配对过、上次经 BlueCaster 连接，或 Windows 已没有蓝牙适配器（BlueCaster 接管了电脑自带的那一个）的耳机，连接走 BlueCaster（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）。
+- 安装包会按电脑自动选择版本：已装有 .NET 10 运行时和 Windows App Runtime 2.5.1 及以上的电脑安装共享运行时的精简版（安装后约 50 MB，原来约 185 MB），其他电脑仍安装自带运行时的版本，不会额外安装任何东西。每次安装和应用内更新都会重新选择。
+
+### 改进
+
+- 界面中的“A2DP Bridge”统一改称 BlueCaster（实验室卡片、首页和快捷面板徽标、提示文字）。
+- BlueCaster 卡片和说明不再假定必须使用“独立 USB 适配器”：BlueCaster 也可以接管许多笔记本自带的蓝牙适配器（此时 Windows 自己没有蓝牙）。
+- BlueCaster 卡片的编码列表按 BlueCaster 3.0 更新：补上 aptX Adaptive、FastStream，aptX HD、aptX LL、Opus 改为正式支持；Opus 05 与 LC3（LE Audio）标为仅开发者模式（[#16](https://github.com/TIANLI0/EncoDeck/issues/16)）。
+- LE Audio 左右声道校准：有其他声音（如音乐、视频）在播放时也能重新建立链路。EncoDeck 会暂时停掉静音流再恢复，播放中的声音会短暂中断；只有正在播放的本身就是游戏音频时才等它停止。
+
+### 修复
+
+- LE Audio 码率与延迟：网络较慢时，下载所需的调试符号不再因总耗时过长而失败，只在长时间没有数据时才超时；再次尝试时从已下载的部分继续。
+
+---
+
+### Added
+
+- Earbuds connected through BlueCaster can now be disconnected from this PC in the tray panel, on the home page and on the Devices page (this stops BlueCaster's stream to them, and EncoDeck stops controlling them), and connected again (this starts BlueCaster's connection profile for them, starting its background process first if needed). Connecting goes through BlueCaster for earbuds paired only in BlueCaster, last connected through it, or when Windows has no Bluetooth adapter left because BlueCaster took over the built-in one ([#16](https://github.com/TIANLI0/EncoDeck/issues/16)).
+- The installer picks the build for the PC: where the .NET 10 runtime and the Windows App Runtime 2.5.1 or later are already installed, it installs the compact shared-runtime build (about 50 MB installed instead of about 185 MB); elsewhere it installs the build with the runtimes included, and never installs anything extra. The choice is made again on every install and in-app update.
+
+### Improved
+
+- "A2DP Bridge" is now called BlueCaster throughout the app (Labs card, home page and tray panel badge, messages).
+- The BlueCaster card and guide no longer assume a dedicated USB adapter: BlueCaster can also take over the adapter built into many laptops (Windows then has no Bluetooth of its own).
+- The BlueCaster card lists the codecs of BlueCaster 3.0: aptX Adaptive and FastStream were added, aptX HD, aptX LL and Opus are no longer marked experimental, and Opus 05 and LC3 (LE Audio) are marked developer-mode only ([#16](https://github.com/TIANLI0/EncoDeck/issues/16)).
+- LE Audio left/right calibration: the link can now be rebuilt while other sound (music, video) plays. EncoDeck briefly drops the silence and brings it back, so what plays cuts out for a moment; it only waits when what plays is game audio itself.
+
+### Fixed
+
+- LE Audio bitrate and latency: on a slow connection, downloading the debug symbols it needs no longer fails for taking too long; it only times out when no data arrives for a while, and the next attempt resumes the part already downloaded.
+
 ## [1.16.0-hires] - 2026-11-19 · 合并上游 1.16.0：荣耀 X5s Pro、签名安装包、BlueCaster 自主管理 / Merged upstream 1.16.0: HONOR X5s Pro, a signed installer and BlueCaster in charge of itself
 
 ### 新增
@@ -26,7 +257,6 @@ This file records the user-visible changes of every EncoDeck version (Keep a Cha
 ---
 
 ### Added
-
 - Added support for the HONOR CHOICE Earbuds X5s Pro (`USFY`, Wingcloud): battery, noise cancelling (dynamic / cozy / general / ultra), transparency, EQ presets, LDAC and surround sound switches, the squeeze-and-hold noise cycle, double / triple squeeze gestures and firmware information.
 - Switching LDAC restarts the earbuds' Bluetooth: EncoDeck trusts the write and reconnects on its own instead of reporting "The earbuds didn't respond", and clears that stale message.
 - The A2DP Bridge card now only installs and connects BlueCaster: adapters, connection profiles, codecs and volume are managed in BlueCaster's own window, while EncoDeck shows what it streams.

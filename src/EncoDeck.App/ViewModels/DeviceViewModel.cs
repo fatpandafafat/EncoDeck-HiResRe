@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using EncoDeck.App.Services;
 using EncoDeck.Core.Capabilities;
 using EncoDeck.Core.Commands;
+using EncoDeck.Core.Configuration;
 using EncoDeck.Core.Devices;
 using EncoDeck.Core.Profiles;
 using EncoDeck.Core.Resources;
@@ -79,8 +80,36 @@ public sealed partial class DeviceViewModel : ObservableObject
         _dispatcher = dispatcher;
         _store.StateChanged += (_, _) => QueueApply();
         _resources.Changed += (_, _) => QueueApply();
-        _settings.Changed += (_, _) => QueueApply(rebuildOptions: true);
+        _appliedSettings = SettingsInputs.Of(_settings.Current);
+        _settings.Changed += OnSettingsChanged;
         Apply(_store.Current);
+    }
+
+    /// <summary>The settings this projection reads; any other settings change leaves it alone.</summary>
+    private readonly record struct SettingsInputs(bool Experimental, bool? ShowAudioTransportSwitch, int LowBatteryThreshold)
+    {
+        public static SettingsInputs Of(AppSettings s) => new(s.EnableExperimentalFeatures, s.ShowAudioTransportSwitch, s.LowBatteryThreshold);
+    }
+
+    private readonly Lock _settingsGate = new();
+    private SettingsInputs _appliedSettings;
+
+    /// <summary>
+    /// Rebuilding the option lists recreates the noise, EQ and switch view models every page is bound to, so it only
+    /// happens when the experimental switch (which decides the MOONDROP switches offered) changed; the transport switch
+    /// and the low-battery level only need the state projected again.
+    /// </summary>
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        var next = SettingsInputs.Of(settings);
+        SettingsInputs previous;
+        lock (_settingsGate)
+        {
+            previous = _appliedSettings;
+            _appliedSettings = next;
+        }
+        if (next == previous) return;
+        QueueApply(rebuildOptions: next.Experimental != previous.Experimental);
     }
 
     public BatteryItemViewModel Left { get; } = new(BatteryComponent.Left);
@@ -134,13 +163,13 @@ public sealed partial class DeviceViewModel : ObservableObject
     [ObservableProperty] public partial bool IsSwitchingAudioTransport { get; set; }
     /// <summary>
     /// BlueCaster streams to these earbuds but neither it nor Windows carries their control channel. The
-    /// "A2DP Bridge" tag already names the bridge in every other case, so only this one takes room above the page.
+    /// BlueCaster tag already names the bridge in every other case, so only this one takes room above the page.
     /// </summary>
     [ObservableProperty] public partial bool HasBridgeNotice { get; set; }
     /// <summary>Connected only through the bridge: Windows does not see the earbuds, so their controls are unavailable.</summary>
     [ObservableProperty] public partial bool IsBridgeOnly { get; set; }
     [ObservableProperty] public partial string BridgeMessage { get; set; } = string.Empty;
-    /// <summary>BlueCaster streams to these earbuds: an "A2DP Bridge" tag next to the status.</summary>
+    /// <summary>BlueCaster streams to these earbuds: an BlueCaster tag next to the status.</summary>
     [ObservableProperty] public partial bool HasBridgeBadge { get; set; }
     [ObservableProperty] public partial string BridgeBadgeDescription { get; set; } = string.Empty;
     /// <summary>Audio codec or link evidence, with its source visible in the label.</summary>
@@ -264,6 +293,25 @@ public sealed partial class DeviceViewModel : ObservableObject
         try { await RunAsync(() => App.Instance.Host.Devices.SetOptionAsync(id, target)); }
         finally { IsNoiseSubModePending = false; }
     }
+
+    private readonly Dictionary<NoiseControlMode, string> _lastNoiseLevels = [];
+
+    /// <summary>
+    /// The mode a noise control shows as chosen while the earbuds have not answered yet: the level and
+    /// sub-mode rows follow it at once. Null when nothing waits.
+    /// </summary>
+    public NoiseControlMode? NoiseModePreview
+    {
+        get => _noiseModePreview;
+        set
+        {
+            if (_noiseModePreview == value) return;
+            _noiseModePreview = value;
+            ApplyNoise(_store.Current, Profile);
+            OnPropertyChanged();
+        }
+    }
+    private NoiseControlMode? _noiseModePreview;
 
     private string? _noiseSubModeOption;
     private string? _noiseSubModeSignature;
@@ -478,10 +526,10 @@ public sealed partial class DeviceViewModel : ObservableObject
             IsLeAudio = false;
         }
         IsClassicAudio = !IsLeAudio && !IsLinkDown && !IsBridgeOnly && state.Connection.IsLinkUp();
-        // Earbuds BlueCaster carries (audio, or control through it too) are connected and disconnected in BlueCaster.
-        bool windowsBluetooth = state.Device is { Transport: DeviceTransport.Bluetooth } && !IsBridgeOnly && !state.LinkViaBridge;
-        CanDisconnect = windowsBluetooth && state.Connection.IsLinkUp();
-        CanConnect = windowsBluetooth && IsLinkDown;
+        // Earbuds BlueCaster carries are disconnected by stopping its stream, and connected by starting it (DeviceManager).
+        bool bluetooth = state.Device is { Transport: DeviceTransport.Bluetooth };
+        CanDisconnect = bluetooth && (state.Connection.IsLinkUp() || state.Bridge is not null);
+        CanConnect = bluetooth && IsLinkDown;
         BatteryOpacity = IsLinkDown ? 0.35 : 1;
         CanSwitchAudioTransport = _settings.Current.ShowAudioTransportSwitch != false
             && profile is OppoDeviceProfile { Definition.SupportsLeAudioPairing: true }
@@ -493,7 +541,7 @@ public sealed partial class DeviceViewModel : ObservableObject
         var codecDisplay = CodecDisplay.Resolve(state);
         CodecLabel = codecDisplay.Kind switch
         {
-            // The "A2DP Bridge" tag beside a bridge stream already names its source.
+            // The BlueCaster tag beside a bridge stream already names its source.
             CodecDisplayKind.BridgeStream or CodecDisplayKind.WindowsStream or CodecDisplayKind.LhdcStream => codecDisplay.Codec!,
             // Windows' LE Audio output is active, and LE Audio on Windows is always LC3.
             CodecDisplayKind.LeLink => "LC3",
@@ -711,13 +759,19 @@ public sealed partial class DeviceViewModel : ObservableObject
         IsAncSelected = noise?.Mode == NoiseControlMode.NoiseCancellation;
         IsAdaptiveSelected = noise?.Mode == NoiseControlMode.Adaptive;
         IsTransparencySelected = noise?.Mode == NoiseControlMode.Transparency;
-        ShowNoiseLevels = IsAncSelected && NoiseLevels.Count > 0 && IsNoiseAvailable;
-        ShowAdaptiveLevels = IsAdaptiveSelected && AdaptiveLevels.Count > 1 && IsNoiseAvailable;
-        ShowTransparencyLevels = IsTransparencySelected && TransparencyLevels.Count > 1 && IsNoiseAvailable;
-        foreach (var level in NoiseLevels) level.IsSelected = IsAncSelected && level.Id == noise?.LevelId;
-        foreach (var level in AdaptiveLevels) level.IsSelected = IsAdaptiveSelected && level.Id == noise?.LevelId;
-        foreach (var level in TransparencyLevels) level.IsSelected = IsTransparencySelected && level.Id == noise?.LevelId;
-        ApplyNoiseSubModes(state, profile, noise);
+        if (noise is { LevelId: { } seen }) _lastNoiseLevels[noise.Mode] = seen;
+        // While a mode click waits for the earbuds, the rows below already belong to that mode,
+        // showing the level last seen in it; the confirmed state takes over once they answer.
+        var shown = NoiseModePreview is { } preview && preview != noise?.Mode
+            ? new NoiseControlState(preview, _lastNoiseLevels.GetValueOrDefault(preview))
+            : noise;
+        ShowNoiseLevels = shown?.Mode == NoiseControlMode.NoiseCancellation && NoiseLevels.Count > 0 && IsNoiseAvailable;
+        ShowAdaptiveLevels = shown?.Mode == NoiseControlMode.Adaptive && AdaptiveLevels.Count > 1 && IsNoiseAvailable;
+        ShowTransparencyLevels = shown?.Mode == NoiseControlMode.Transparency && TransparencyLevels.Count > 1 && IsNoiseAvailable;
+        foreach (var level in NoiseLevels) level.IsSelected = ShowNoiseLevels && level.Id == shown?.LevelId;
+        foreach (var level in AdaptiveLevels) level.IsSelected = ShowAdaptiveLevels && level.Id == shown?.LevelId;
+        foreach (var level in TransparencyLevels) level.IsSelected = ShowTransparencyLevels && level.Id == shown?.LevelId;
+        ApplyNoiseSubModes(state, profile, shown);
 
         if (noise is null)
         {
@@ -824,7 +878,7 @@ public sealed partial class DeviceViewModel : ObservableObject
     private string BuildToolTip()
     {
         if (!HasDevice) return "EncoDeck";
-        var parts = new List<string> { $"{DeviceName} · {ConnectionText}" + (HasBridgeBadge ? " · A2DP Bridge" : string.Empty) };
+        var parts = new List<string> { $"{DeviceName} · {ConnectionText}" + (HasBridgeBadge ? " · BlueCaster" : string.Empty) };
         if (IsHeadphones)
         {
             if (Left.HasValue) parts.Add($"{Left.Label} {Left.LevelText}");

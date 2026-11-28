@@ -147,7 +147,16 @@
   <data name="Sound_Empty_Title.Text" xml:space="preserve"><value>No sound settings available</value></data>
   <data name="Sound_Empty_Body.Text" xml:space="preserve"><value>EncoDeck can't adjust EQ, bass or spatial audio on these earbuds yet.</value></data>
   <data name="Controls_Title.Text" xml:space="preserve"><value>Controls</value></data>
-  <data name="Controls_Settings.Text" xml:space="preserve"><value>More settings</value></data>
+  <data name="Nav_Connections.Content" xml:space="preserve"><value>Connections</value></data>
+  <data name="Group_Listening" xml:space="preserve"><value>Listening</value></data>
+  <data name="Group_AudioQuality" xml:space="preserve"><value>Audio quality</value></data>
+  <data name="Group_WearAndCalls" xml:space="preserve"><value>Wear and calls</value></data>
+  <data name="Group_General" xml:space="preserve"><value>General</value></data>
+  <data name="Group_Connection" xml:space="preserve"><value>Connection settings</value></data>
+  <data name="Controls_Empty_Title.Text" xml:space="preserve"><value>No control settings available</value></data>
+  <data name="Controls_Empty_Body.Text" xml:space="preserve"><value>EncoDeck can&apos;t change the controls or other settings of these earbuds yet.</value></data>
+  <data name="Connections_Empty_Title.Text" xml:space="preserve"><value>No connection settings available</value></data>
+  <data name="Connections_Empty_Body.Text" xml:space="preserve"><value>These earbuds don&apos;t report dual connection or other connection settings to EncoDeck.</value></data>
   <data name="Devices_Capabilities.Text" xml:space="preserve"><value>Feature support</value></data>
   <data name="Devices_Info.Text" xml:space="preserve"><value>Device information</value></data>
   <data name="Devices_Firmware.Header" xml:space="preserve"><value>Firmware</value></data>
@@ -228,7 +237,7 @@
   <data name="Error_RemoveConnected" xml:space="preserve"><value>Only unconnected devices can be removed</value></data>
   <data name="Error_MaxPresets" xml:space="preserve"><value>You have reached the maximum number of custom EQs</value></data>
   <data name="Error_InvalidName" xml:space="preserve"><value>The name must be unique, not empty and at most 42 characters</value></data>
-  <data name="Error_SceneUnavailable" xml:space="preserve"><value>The earbuds didn't switch to this scene and kept the current one. Spatial audio may be unavailable while the earbuds are used through BlueCaster.</value></data>
+  <data name="Error_SceneUnavailable" xml:space="preserve"><value>The earbuds didn't switch to this scene and kept the current one. Over LHDC through BlueCaster, the earbuds don't accept spatial audio; switch to SBC in BlueCaster to use it.</value></data>
   <data name="Common_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Common_OK" xml:space="preserve"><value>OK</value></data>
   <data name="Common_TurnOn" xml:space="preserve"><value>Turn on</value></data>
@@ -615,15 +624,15 @@
   <data name="Lhdc_Update" xml:space="preserve"><value>Update LHDC component ({0:F0} MB)</value></data>
   <data name="Lhdc_Unpublished" xml:space="preserve"><value>The LHDC component for this EncoDeck version is not published yet. Please update EncoDeck later.</value></data>
   <data name="Connection_Bridge" xml:space="preserve"><value>Connected (audio only)</value></data>
-  <data name="Connection_BridgeConnecting" xml:space="preserve"><value>A2DP Bridge is connecting…</value></data>
-  <data name="Home_Bridge.Title" xml:space="preserve"><value>Connected through A2DP Bridge</value></data>
+  <data name="Connection_BridgeConnecting" xml:space="preserve"><value>BlueCaster is connecting…</value></data>
+  <data name="Home_Bridge.Title" xml:space="preserve"><value>Connected through BlueCaster</value></data>
   <data name="Home_Bridge_Open.Content" xml:space="preserve"><value>Open Labs</value></data>
-  <data name="Home_Bridge_Only" xml:space="preserve"><value>The earbuds play through A2DP Bridge ({0}), but their controls are unreachable: the battery and earbud settings need BlueCaster (or A2DPWB 2.0.2 and later) on a Classic connection.</value></data>
-  <data name="Badge_Bridge_AudioOnly" xml:space="preserve"><value>Audio plays through A2DP Bridge's dedicated USB adapter ({0}). Windows cannot see that link.</value></data>
-  <data name="Badge_Bridge_Windows" xml:space="preserve"><value>Audio plays through A2DP Bridge's dedicated USB adapter ({0}); the earbud settings are still controlled over Windows Bluetooth.</value></data>
-  <data name="Badge_Bridge_Control" xml:space="preserve"><value>Audio plays through A2DP Bridge's dedicated USB adapter ({0}); EncoDeck reads the battery and changes earbud settings through A2DP Bridge too.</value></data>
-  <data name="Bridge_Title.Text" xml:space="preserve"><value>A2DP Bridge (dedicated USB Bluetooth adapter, experimental)</value></data>
-  <data name="Bridge_Summary.Text" xml:space="preserve"><value>BlueCaster (formerly A2DP Windows Bridge) takes over a dedicated USB Bluetooth adapter and sends audio to your earbuds with its own Bluetooth stack in LDAC, LHDC V5, aptX HD and more, without test-signed drivers. EncoDeck only connects to it: it can install and start it, and recognizes and controls earbuds connected through it on the home page. Updates, uninstalling, adapters and earbuds are managed by BlueCaster itself.</value></data>
+  <data name="Home_Bridge_Only" xml:space="preserve"><value>The earbuds play through BlueCaster ({0}), but their controls are unreachable: the battery and earbud settings need BlueCaster 2.0.2 or later (A2DP Windows Bridge up to 2.0) on a Classic connection.</value></data>
+  <data name="Badge_Bridge_AudioOnly" xml:space="preserve"><value>Audio plays through BlueCaster's Bluetooth adapter ({0}). Windows cannot see that link.</value></data>
+  <data name="Badge_Bridge_Windows" xml:space="preserve"><value>Audio plays through BlueCaster's Bluetooth adapter ({0}); the earbud settings are still controlled over Windows Bluetooth.</value></data>
+  <data name="Badge_Bridge_Control" xml:space="preserve"><value>Audio plays through BlueCaster's Bluetooth adapter ({0}); EncoDeck reads the battery and changes earbud settings through BlueCaster too.</value></data>
+  <data name="Bridge_Title.Text" xml:space="preserve"><value>BlueCaster (Hi-Fi Bluetooth audio, experimental)</value></data>
+  <data name="Bridge_Summary.Text" xml:space="preserve"><value>BlueCaster (formerly A2DP Windows Bridge) takes over a USB Bluetooth adapter and sends audio to your earbuds with its own Bluetooth stack in the codecs above, without test-signed drivers. EncoDeck only connects to it: it can install and start it, recognizes and controls earbuds connected through it on the home page, and connects or disconnects them. Updates, uninstalling, adapters, pairing and codecs are managed by BlueCaster itself.</value></data>
   <data name="Bridge_Running" xml:space="preserve"><value>Running in the background: BlueCaster {0} ({1})</value></data>
   <data name="Bridge_Incompatible" xml:space="preserve"><value>The running BlueCaster speaks a different protocol than this EncoDeck version ({0}). Update EncoDeck or BlueCaster.</value></data>
   <data name="Bridge_Connecting" xml:space="preserve"><value>Connecting to the BlueCaster background process…</value></data>
@@ -634,13 +643,13 @@
   <data name="Bridge_StandaloneLink.Content" xml:space="preserve"><value>Download the non-Store version</value></data>
   <data name="Bridge_Start" xml:space="preserve"><value>Start</value></data>
   <data name="Bridge_OpenWindow" xml:space="preserve"><value>Open BlueCaster</value></data>
-  <data name="Bridge_ManageInWindow.Text" xml:space="preserve"><value>Manage the adapter, pairing and connecting earbuds, codecs and volume in the BlueCaster window ("Open BlueCaster"). Once BlueCaster connects your earbuds, EncoDeck controls them through it.</value></data>
+  <data name="Bridge_ManageInWindow.Text" xml:space="preserve"><value>Manage the adapter, pairing, codecs and volume in the BlueCaster window ("Open BlueCaster"). Once BlueCaster connects your earbuds, EncoDeck controls them through it; Connect and Disconnect in EncoDeck start and stop that connection.</value></data>
   <data name="Bridge_AutoStart.Header" xml:space="preserve"><value>Start the BlueCaster background process with EncoDeck</value></data>
   <data name="Bridge_Disclaimer.Text" xml:space="preserve"><value>Disclaimer: BlueCaster (formerly A2DP Windows Bridge) is a third-party open-source project by Seiya Funaoka (Apache-2.0 / MIT); EncoDeck runs its official installer unmodified. The BTstack library it links statically is licensed for personal, non-commercial use only. Earbud compatibility, radio quality and adapter firmware are outside EncoDeck's control; use it at your own risk.</value></data>
-  <data name="Bridge_Help.Header" xml:space="preserve"><value>How to use A2DP Bridge</value></data>
-  <data name="Bridge_HelpRequirements.Text" xml:space="preserve"><value>You need a dedicated USB Bluetooth adapter, separate from the PC's built-in Bluetooth (upstream verified the TP-Link UB500 / Realtek RTL8761BU), and Windows 10 22H2 or Windows 11. Never assign WinUSB to the built-in Bluetooth.</value></data>
-  <data name="Bridge_HelpSetup.Text" xml:space="preserve"><value>1. After installing and starting BlueCaster, click "Open BlueCaster" and finish the first-run setup in its window: assign the driver to the dedicated adapter, add firmware, then add your earbuds, choose a codec and connect. From then on, connect and disconnect earbuds and update BlueCaster there; closing EncoDeck does not stop playback.</value></data>
-  <data name="Bridge_HelpControls.Text" xml:space="preserve"><value>2. Over the dedicated adapter Windows cannot see the earbuds. As soon as BlueCaster connects them, EncoDeck turns to those earbuds and opens the control channel through BlueCaster: the home page shows battery and earbud settings as usual, with an A2DP Bridge badge, and earbuds paired only in BlueCaster appear in EncoDeck too. Earbuds with dual-device connection can also connect to the built-in Bluetooth; then set Windows' default output to another device so that two streams do not reach the earbuds.</value></data>
+  <data name="Bridge_Help.Header" xml:space="preserve"><value>How to use BlueCaster</value></data>
+  <data name="Bridge_HelpRequirements.Text" xml:space="preserve"><value>BlueCaster needs a USB Bluetooth adapter it can take over, and Windows 10 22H2 or Windows 11. A separate dongle is recommended (upstream lists verified ones). The adapter built into many laptops also works, but while BlueCaster uses it Windows has no Bluetooth of its own; BlueCaster's Adapters page gives it back.</value></data>
+  <data name="Bridge_HelpSetup.Text" xml:space="preserve"><value>1. After installing and starting BlueCaster, click "Open BlueCaster" and finish the first-run setup in its window: set up the adapter, then add your earbuds, choose a codec and connect. From then on, Connect and Disconnect in EncoDeck (tray panel, home page, Devices page) start and stop BlueCaster's connection to the earbuds; pairing, codecs and updates stay in BlueCaster. Closing EncoDeck does not stop playback.</value></data>
+  <data name="Bridge_HelpControls.Text" xml:space="preserve"><value>2. Windows cannot see earbuds connected through BlueCaster's adapter. As soon as BlueCaster connects them, EncoDeck turns to those earbuds and opens the control channel through BlueCaster: the home page shows battery and earbud settings as usual, with a BlueCaster badge, and earbuds paired only in BlueCaster appear in EncoDeck too. With a second adapter left to Windows, earbuds with dual-device connection can connect to both; then set Windows' default output to another device so that two streams do not reach the earbuds.</value></data>
   <data name="Bridge_Guide.Content" xml:space="preserve"><value>Read the full guide</value></data>
   <data name="Bridge_Upstream.Content" xml:space="preserve"><value>BlueCaster project page</value></data>
   <data name="Bridge_Stream_Idle" xml:space="preserve"><value>Not connected</value></data>
@@ -666,9 +675,9 @@
   <data name="Bridge_OriginManaged" xml:space="preserve"><value>managed by EncoDeck</value></data>
   <data name="Bridge_OriginInstalled" xml:space="preserve"><value>BlueCaster's own installation</value></data>
   <data name="Bridge_OriginRunning" xml:space="preserve"><value>running copy</value></data>
-  <data name="Codec_Experimental.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Experimental upstream: passes the encoder tests and a virtual receiver, not yet confirmed with real headphones</value></data>
-  <data name="Codec_Experimental.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve"><value>Experimental codec</value></data>
-  <data name="Bridge_Codecs.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Codecs A2DP Bridge supports</value></data>
+  <data name="Bridge_DeveloperMode.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Only in BlueCaster's developer mode</value></data>
+  <data name="Bridge_DeveloperMode.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve"><value>Developer mode only</value></data>
+  <data name="Bridge_Codecs.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Codecs BlueCaster supports</value></data>
   <data name="Lhdc_Codecs.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Codec the LHDC component supports</value></data>
   <data name="LeAudio_Codecs.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Codec LE Audio uses</value></data>
   <data name="Component_CheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
@@ -815,10 +824,10 @@
   <data name="LeAudioSync_Title.Text" xml:space="preserve"><value>LE Audio left/right calibration (experimental)</value></data>
   <data name="LeAudioSync_Summary.Text" xml:space="preserve"><value>On some PCs with Intel Bluetooth, every time the LE Audio link is set up there is a chance the left earbud plays about 7.5 ms (one audio frame) behind the right, which pulls the sound to the right. Once the link is up the offset no longer changes, so EncoDeck keeps the link open and lets you check it by ear once; if it is off, rebuild it until left and right line up.</value></data>
   <data name="LeAudioSync_Enable.Header" xml:space="preserve"><value>Keep the LE Audio link and calibrate left/right</value></data>
-  <data name="LeAudioSync_Notes.Text" xml:space="preserve"><value>While this is on, EncoDeck keeps the earbuds' LE Audio output playing (silence), and programs started later use the calibrated link. It uses a little more battery and can make it harder for a phone to take over the earbuds. Pause other programs that are playing before rebuilding the link.</value></data>
+  <data name="LeAudioSync_Notes.Text" xml:space="preserve"><value>While this is on, EncoDeck keeps the earbuds' LE Audio output playing (silence), and programs started later use the calibrated link. It uses a little more battery and can make it harder for a phone to take over the earbuds. Rebuilding the link while other sound plays cuts it out for a moment.</value></data>
   <data name="LeAudioSync_Help.Header" xml:space="preserve"><value>How it works and limits</value></data>
   <data name="LeAudioSync_HelpHow.Text" xml:space="preserve"><value>Windows decides whether left and right are aligned each time it sets up the LE Audio link, and it stays that way until the link closes. Check left/right alignment plays identical clicks in both ears on that same link: aligned, they sound in the middle of your head; one frame apart, they are clearly pulled to one side or heard twice. If so, click Off to one side or doubled: EncoDeck rebuilds the link and plays the clicks again. One or two tries usually do it.</value></data>
-  <data name="LeAudioSync_HelpLimits.Text" xml:space="preserve"><value>When the earbuds reconnect, or a program uses the earbud microphone (calls, game voice chat), Windows sets up a new link and the card asks for another check. The silence is held as game audio, so a game that starts or stops playing no longer rebuilds the link; with Transport set to Automatic, the link then always uses low latency. Only for PCs with Intel Bluetooth that run LE Audio through Intel Smart Sound Technology (SST).</value></data>
+  <data name="LeAudioSync_HelpLimits.Text" xml:space="preserve"><value>When the earbuds reconnect, or a program uses the earbud microphone (calls, game voice chat), Windows sets up a new link and the card asks for another check. The silence is held as game audio, so a game that starts or stops playing no longer rebuilds the link; with Transport set to Automatic, the link then always uses low latency. The link can also be rebuilt while other sound (music, video) plays: EncoDeck briefly drops the silence and brings it back, so Windows switches between media and game audio once, and what plays cuts out for a moment. If what plays is game audio itself, the rebuild waits for it to stop. Only for PCs with Intel Bluetooth that run LE Audio through Intel Smart Sound Technology (SST).</value></data>
   <data name="LeAudioSync_Check" xml:space="preserve"><value>Check left/right alignment</value></data>
   <data name="LeAudioSync_CheckPrompt" xml:space="preserve"><value>Playing the test (identical clicks in both ears). Do they sound in the middle of your head?</value></data>
   <data name="LeAudioSync_Centered" xml:space="preserve"><value>In the middle</value></data>
@@ -833,7 +842,7 @@
   <data name="LeAudioSync_Status_Checking" xml:space="preserve"><value>Playing the test…</value></data>
   <data name="LeAudioSync_Status_Aligned" xml:space="preserve"><value>Left and right are aligned; the link is held.</value></data>
   <data name="LeAudioSync_Status_Rebuilding" xml:space="preserve"><value>Rebuilding the audio link (attempt {0})…</value></data>
-  <data name="LeAudioSync_Status_WaitingForIdle" xml:space="preserve"><value>Other programs are playing. The link is rebuilt once you pause them.</value></data>
+  <data name="LeAudioSync_Status_WaitingForIdle" xml:space="preserve"><value>What is playing is game audio itself, so the link cannot be rebuilt under it. The link is rebuilt once you pause it.</value></data>
   <data name="LeAudioSync_Status_MicrophoneInUse" xml:space="preserve"><value>A program is using the earbud microphone, so Windows switched to its call link. Check again after the microphone closes.</value></data>
   <data name="LeAudioCodec_Title.Text" xml:space="preserve"><value>LE Audio bitrate and latency (experimental)</value></data>
   <data name="LeAudioCodec_Summary.Text" xml:space="preserve"><value>Windows picks a fixed LC3 preset for LE Audio earbuds (usually 96 kbps, 7.5 ms) and the transport too: latency first while a game plays, reliability first otherwise. Here you can choose another standard preset (such as 124.8 kbps) or pin the transport. EncoDeck replaces the configuration Windows requests inside the Windows Bluetooth audio service, which needs administrator rights.</value></data>
@@ -970,7 +979,7 @@ Afterwards Windows lists two entries with the same name (one is the other earbud
   <data name="About_ThanksIntro.Text" xml:space="preserve"><value>EncoDeck builds on the work of these open-source projects. Thanks to their authors and contributors.</value></data>
   <data name="About_ThanksUsb.Text" xml:space="preserve"><value>USB and 2.4 GHz gaming headsets</value></data>
   <data name="About_ThanksComponents.Text" xml:space="preserve"><value>Components and libraries</value></data>
-  <data name="About_ThanksBridge.Text" xml:space="preserve"><value>A2DP Bridge component</value></data>
+  <data name="About_ThanksBridge.Text" xml:space="preserve"><value>BlueCaster integration</value></data>
   <data name="About_ThanksLibraries.Text" xml:space="preserve"><value>Libraries</value></data>
   <data name="About_ThanksAll.Text" xml:space="preserve"><value>The third-party notices list every project with the revision used and its license.</value></data>
   <data name="About_PrivacyText.Text" xml:space="preserve"><value>EncoDeck has no accounts, ads, analytics or telemetry. It goes online only to check for updates, fetch device artwork and download the optional components you choose.</value></data>
@@ -1119,7 +1128,7 @@ Afterwards Windows lists two entries with the same name (one is the other earbud
   <data name="UsbEq_Custom" xml:space="preserve"><value>Custom</value></data>
   <data name="AutoOff_Minutes" xml:space="preserve"><value>After {0} minutes</value></data>
   <data name="AutoOff_IdleDescription" xml:space="preserve"><value>Turn the headset off after it has been idle for the selected time</value></data>
-  <data name="Codec_BridgeDescription" xml:space="preserve"><value>A2DP Bridge is sending {0} audio to these earbuds.</value></data>
+  <data name="Codec_BridgeDescription" xml:space="preserve"><value>BlueCaster is sending {0} audio to these earbuds.</value></data>
   <data name="Codec_LeAudioDescription" xml:space="preserve"><value>Playing over LE Audio with the LC3 codec.</value></data>
   <data name="EarFun_Wind" xml:space="preserve"><value>Wind reduction</value></data>
   <data name="EarFun_Anc1" xml:space="preserve"><value>ANC 1</value></data>

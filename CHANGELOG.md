@@ -4,6 +4,20 @@
 
 This file records the user-visible changes of every EncoDeck version (Keep a Changelog, Semantic Versioning). Since 1.15.0 each version lists the Chinese notes first and the English ones below the divider.
 
+## [1.18.1-hires] - 2026-11-29 · LHDC 组件 0.8.8-r17：重建产物并校验来源 / LHDC component 0.8.8-r17: rebuilt from a clean tree
+
+### 改进
+
+- LHDC 组件升到 0.8.8-r17，功能与 0.8.8-r16 一致，本地构建改为每次从干净目录重新编译，并在打包前校验主机程序和两个驱动二进制确实出自本次构建，避免旧二进制被带进安装包。
+- 组件发布物的构建信息现在与实际编译产物一一对应，可以回溯到具体的源码提交。
+
+---
+
+### Improved
+
+- The LHDC component moves to 0.8.8-r17 and behaves the same as 0.8.8-r16. The local build now compiles from a clean tree and checks before packaging that the host binary and both driver binaries really come from this build, so a stale binary can no longer end up in the package.
+- The build information shipped with the component now matches the binaries it was produced from and can be traced back to the source commit.
+
 ## [1.18.0-hires] - 2026-11-28 · 合并上游 1.18.0：设置重新分类、分段式降噪控件、安全加固 / Merged upstream 1.18.0: settings regrouped, segmented noise controls, hardening
 
 ### 新增

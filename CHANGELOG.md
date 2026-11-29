@@ -4,6 +4,30 @@
 
 This file records the user-visible changes of every EncoDeck version (Keep a Changelog, Semantic Versioning). Since 1.15.0 each version lists the Chinese notes first and the English ones below the divider.
 
+## [1.18.3-hires] - 2026-11-29 · 修复驱动装不上：清除被取代的旧驱动包 / Fix the driver install: the superseded driver packages are removed first
+
+### 修复
+
+- LHDC 驱动不再因为 Windows 把上一个驱动包标记成「待重配置」而装不上。每次重建驱动都会改变驱动服务的镜像路径，Windows 会在下次开机时执行这份重配置、删掉服务键并占住服务名，让下一次部署必然失败。现在安装前会先删掉同名服务下被取代的旧驱动包，重配置不再被触发，升级也不再需要重启。
+- 驱动服务处于「待删除」时，部署会明确提示需要重启电脑，而不是以一句看不懂的 `Win32=2` 中断。
+
+### 改进
+
+- LHDC 组件升到 0.8.8-r19。
+- 提示更准确：Hi-Res 开关关不掉时自动降档的行为不变，本版补齐驱动安装失败的诊断信息。
+
+---
+
+### Fixed
+
+- The LHDC driver no longer fails to install because Windows marked the previous driver package as pending reconfiguration. Every rebuilt driver changes the image path of the driver service, so Windows runs that reconfiguration at the next boot, removes the service key and keeps the service name occupied, which makes every later deployment fail. The installer now removes the superseded packages of the same service before it installs, so the reconfiguration is never triggered and upgrading no longer needs a reboot.
+- When the driver service is pending deletion, the deployment now says that a reboot is required instead of stopping with an unexplained `Win32=2`.
+
+### Improved
+
+- The LHDC component is updated to 0.8.8-r19.
+- More accurate diagnostics for a failed driver install; switching Hi-Res off still lowers the bitrate automatically.
+
 ## [1.18.2-hires] - 2026-11-29 · 修复 LHDC 驱动装不上：耳机连不上、Hi-Res 关不掉 / Fix the LHDC driver install: the headset could not connect and Hi-Res could not be switched off
 
 ### 修复

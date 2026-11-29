@@ -548,7 +548,18 @@ public sealed partial class LhdcSettings : UserControl
         {
             var installed = LhdcBackend.InstalledProfile();
             if (!desired && installed is not null && (installed.SampleRate > 48000 || installed.Kbps > 400))
-                throw new InvalidOperationException(Loc.Get("Lhdc_HiResLowerFirst"));
+            {
+                // The earbud stops advertising more than 400 kbps once the switch is off, so the
+                // profile has to come down first. The step is taken here instead of asking the
+                // user to apply a lower profile by hand, which is where the switch got stuck:
+                // the profile could not be applied while the transport driver was missing.
+                var lowered = ClampForHiResOff(installed);
+                await ApplyProfileAsync(device, lowered);
+                _rate = lowered.SampleRate;
+                _bits = lowered.Bits;
+                _preferredCanonical = LhdcBitrates.ToCanonical(lowered.SampleRate, lowered.Kbps);
+                RebuildChoices();
+            }
             Status.Text = Loc.Get("Lhdc_HiResBusy");
             var state = await _hiRes.SetAsync(device, desired);
             _hiResEnabled = state.Enabled;
@@ -612,10 +623,27 @@ public sealed partial class LhdcSettings : UserControl
         int kbps = (Bitrate.SelectedItem as Choice)?.Value ?? installed?.Kbps ?? 400;
         var profile = new LhdcProfile(rate, bits, kbps, Adaptive.IsChecked == true);
         Status.Text = Loc.Get("Lhdc_Applying");
+        if (lhdc)
+        {
+            await ApplyProfileAsync(device, profile);
+            return;
+        }
+        await RunDeploymentAsync(device, profile, lhdc: false);
+    });
+
+    /// <summary>
+    /// Applies a profile to the selected earphone. A bitrate-only change does not need a
+    /// deployment: the service re-reads the profile from the registry every second and switches
+    /// over in the session that is running. Every other change goes through the deployment,
+    /// which probes the earbud's own capabilities.
+    /// </summary>
+    private async Task ApplyProfileAsync(LhdcDevice device, LhdcProfile profile)
+    {
         var backend = LhdcCompanion.Backend;
+        Status.Text = Loc.Get("Lhdc_Applying");
         // A bitrate-only change does not need a deployment: the service re-reads the profile from
         // the registry every second and switches over in the session that is running.
-        if (lhdc && await TryApplyInPlaceAsync(device, profile, installed))
+        if (await TryApplyInPlaceAsync(device, profile, LhdcBackend.InstalledProfile()))
         {
             _capabilitiesStale = false;
             CardNotice.Show(Notice, InfoBarSeverity.Success, Loc.Get("Lhdc_Applied"));
@@ -623,29 +651,34 @@ public sealed partial class LhdcSettings : UserControl
             return;
         }
         // Local format validation first; the deployment probes the selected earbud's actual capabilities.
-        if (lhdc)
+        if (_capabilities.Length > 0 && !_capabilitiesStale)
         {
-            if (_capabilities.Length > 0 && !_capabilitiesStale)
+            try { await backend.ConfigureAsync(device.Instance, _capabilities, profile); }
+            catch (IOException)
             {
-                try { await backend.ConfigureAsync(device.Instance, _capabilities, profile); }
-                catch (IOException)
-                {
-                    // The cached capabilities may be older than the earbud's current state: read them again.
-                    var audio = await backend.QueryAsync(device.Instance, "audio-status");
-                    string fresh = audio["peer_capabilities"]?.GetValue<string>() ?? "";
-                    if (fresh.Length == 0 || fresh == _capabilities) throw;
-                    await backend.ConfigureAsync(device.Instance, fresh, profile);
-                }
-            }
-            else
-            {
-                // The driver has not negotiated the earbud's capabilities (yet). The deployment
-                // probes the earbud itself, so only the encoder's own table is checked here.
-                await backend.QueryAsync(device.Instance, "profile-check", $"{profile.SampleRate}", $"{profile.Bits}", $"{profile.Kbps}");
+                // The cached capabilities may be older than the earbud's current state: read them again.
+                var audio = await backend.QueryAsync(device.Instance, "audio-status");
+                string fresh = audio["peer_capabilities"]?.GetValue<string>() ?? "";
+                if (fresh.Length == 0 || fresh == _capabilities) throw;
+                await backend.ConfigureAsync(device.Instance, fresh, profile);
             }
         }
-        // The deployment runs for a while: the script reports the stage it is in, so the card
-        // shows where the wait is instead of only saying that it is waiting.
+        else
+        {
+            // The driver has not negotiated the earbud's capabilities (yet). The deployment
+            // probes the earbud itself, so only the encoder's own table is checked here.
+            await backend.QueryAsync(device.Instance, "profile-check", $"{profile.SampleRate}", $"{profile.Bits}", $"{profile.Kbps}");
+        }
+        await RunDeploymentAsync(device, profile, lhdc: true);
+    }
+
+    /// <summary>
+    /// Runs the deployment. It takes a while: the script reports the stage it is in, so the card
+    /// shows where the wait is instead of only saying that it is waiting.
+    /// </summary>
+    private async Task RunDeploymentAsync(LhdcDevice device, LhdcProfile profile, bool lhdc)
+    {
+        var backend = LhdcCompanion.Backend;
         _deploying = true;
         var progress = new Progress<LhdcDeploymentProgress>(p =>
         {
@@ -666,7 +699,14 @@ public sealed partial class LhdcSettings : UserControl
         _capabilitiesStale = false;
         CardNotice.Show(Notice, InfoBarSeverity.Success, Loc.Get("Lhdc_Applied"));
         await ReadStatus();
-    });
+    }
+
+    /// <summary>
+    /// The profile the earbud can carry while its Hi-Res switch is off: at most 48 kHz and
+    /// 400 kbps. The bit depth is not part of that limit and stays as it is.
+    /// </summary>
+    private static LhdcProfile ClampForHiResOff(LhdcInstalledProfile installed) =>
+        new(Math.Min(installed.SampleRate, 48000), installed.Bits, Math.Min(installed.Kbps, 400), installed.Adaptive);
 
     /// <summary>
     /// Applies a bitrate-only change without a deployment. The LHDC service re-reads the profile

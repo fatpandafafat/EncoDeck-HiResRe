@@ -4,6 +4,30 @@
 
 This file records the user-visible changes of every EncoDeck version (Keep a Changelog, Semantic Versioning). Since 1.15.0 each version lists the Chinese notes first and the English ones below the divider.
 
+## [1.18.2-hires] - 2026-11-29 · 修复 LHDC 驱动装不上：耳机连不上、Hi-Res 关不掉 / Fix the LHDC driver install: the headset could not connect and Hi-Res could not be switched off
+
+### 修复
+
+- LHDC 驱动安装不再因为驱动服务被系统删除而失败。安装前会重新登记驱动服务，耳机可以重新绑定到 LHDC 驱动，立体声端点随之恢复。
+- 耳机还没有绑定任何驱动时，部署不再以「Win32=1168」中断，可以从当前状态直接恢复。
+- 关闭耳机的 Hi-Res 开关时，如果当前码率高于 400 kbps，会先自动降到 48 kHz / 400 kbps 再关闭开关，不必手动先改码率。
+
+### 改进
+
+- LHDC 组件升到 0.8.8-r18，重新发布驱动包，Windows 会装上这次构建的驱动二进制。
+
+---
+
+### Fixed
+
+- The LHDC driver install no longer fails when Windows has removed the driver service. The service is registered again before the install, so the headset can bind to the LHDC driver and the stereo endpoint comes back with it.
+- A deployment on a headset that is not bound to any driver no longer stops with "Win32=1168"; it recovers from that state directly.
+- Turning the earbud's Hi-Res switch off now lowers the profile to 48 kHz / 400 kbps first when the current bitrate is higher, so the profile does not have to be changed by hand before the switch moves.
+
+### Improved
+
+- The LHDC component moves to 0.8.8-r18 and republishes both driver packages, so Windows installs the driver binaries of this build.
+
 ## [1.18.1-hires] - 2026-11-29 · LHDC 组件 0.8.8-r17：重建产物并校验来源 / LHDC component 0.8.8-r17: rebuilt from a clean tree
 
 ### 改进

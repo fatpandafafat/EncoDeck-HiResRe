@@ -3,8 +3,8 @@
   "components": [
     {
       "id": "lhdc",
-      "version": "0.8.8-r16",
-      "tag": "lhdc-v0.8.8-r16",
+      "version": "0.8.8-r17",
+      "tag": "lhdc-v0.8.8-r17",
       "interface": 1,
       "minApp": "1.11.0",
       "source": {
@@ -15,9 +15,9 @@
       "packages": [
         {
           "architecture": "x64",
-          "file": "EncoDeck-LHDC-0.8.8-r16-win-x64.zip",
-          "size": 110736759,
-          "sha256": "ab8a20193fb42bd2ea8ef93c13d37820c0fde043c8db6e4576174fc43c4357d9"
+          "file": "EncoDeck-LHDC-0.8.8-r17-win-x64.zip",
+          "size": 110736746,
+          "sha256": "753546589c52eed1dd00343f863f465631ab2012896d4fab904e6aebe8141aae"
         }
       ]
     }

@@ -20,9 +20,9 @@
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/fatpandafafat/EncoDeck-HiResRe</RepositoryUrl>
 
-    <VersionPrefix>1.18.3</VersionPrefix>
-    <!-- The fork's own line: the Hi-Res build is 1.18.3-hires, the official build is 1.18.3. -->
-    <VersionSuffix>hires</VersionSuffix>
+    <VersionPrefix>1.19.1</VersionPrefix>
+    <!-- Preserve the upstream prerelease and identify the Hi-Res fork. -->
+    <VersionSuffix>beta.2-hires</VersionSuffix>
 
     <!-- Single source of truth for the Windows TFM used by every Windows-specific project. -->
     <EncoDeckWindowsTfm>net10.0-windows10.0.26100.0</EncoDeckWindowsTfm>

@@ -71,6 +71,8 @@ ControlConnecting ─成功─► ControlReady ─通道掉线且链路仍在─
 
 同一时间最多一个连接尝试；没有无限高速重连。系统从睡眠唤醒时（`PowerManager.SystemSuspendStatusChanged`）主动重建通道，因为睡眠前的 socket 常常“假活”。
 
+**单控制连接的耳机（小米 / Redmi）**：蓝牙链路建立后尝试读取一次电量和设置，之后由用户命令或手动重试打开通道。命令持有租约（`AcquireLease` / `WaitForControllerAsync`，最长等 12 s），在同一链路上重开时只刷新已确认的设置。空闲 500 ms 后关闭控制通道，界面继续显示耳机最后报告的值。窗口和面板的可见性不影响通道；后台读取失败或通道被手机接管时，无命令则不自动重连。
+
 ## 设备 Profile 与能力系统
 
 - `IDeviceProfile`（Core）：型号 ID、显示名、图片键、能力表、降噪选项、EQ 预设、控制服务 UUID、匹配评分。

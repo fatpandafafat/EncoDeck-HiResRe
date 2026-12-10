@@ -4,6 +4,124 @@
 
 This file records the user-visible changes of every EncoDeck version (Keep a Changelog, Semantic Versioning). Since 1.15.0 each version lists the Chinese notes first and the English ones below the divider.
 
+## [1.19.1-beta.2-hires] - 2026-12-10 · 同步上游 1.19.1-beta.2 / Sync upstream 1.19.1-beta.2
+
+### 改进
+
+- 同步上游 1.19.0 至 1.19.1-beta.2：小米 / Redmi 降噪与空间音频、手机 App 共存、realme Buds Air 5 连接修复，以及安装程序运行时清理改进，详见下方上游版本记录。
+- 保留本分支的 LHDC Hi-Res 开关、实时码率与自适应换挡，继续使用 0.8.8-r19 组件及 fork 的组件来源和更新源。
+
+---
+
+### Improved
+
+- Merge upstream 1.19.0 through 1.19.1-beta.2: Xiaomi / Redmi noise control, spatial audio and phone app coexistence, realme Buds Air 5 connection fixes, and installer runtime cleanup. See the upstream entries below for details.
+- Retain this fork's LHDC Hi-Res toggle, live bitrate and adaptive bitrate behavior, the 0.8.8-r19 component, and the fork's component and update sources.
+
+## [1.19.1-beta.2] - 2026-12-05 · realme 与 Redmi 耳机连接修复 / realme and Redmi connection fixes
+
+### 修复
+
+- realme Buds Air 5 优先通过 Windows Winsock 连接耳机的 RFCOMM 服务，首次握手前等待 300 毫秒，以改善蓝牙已连接但耳机控制无响应的问题（[#27](https://github.com/TIANLI0/EncoDeck/issues/27)）。
+- 小米 / Redmi 耳机连接后尝试读取一次状态，之后按命令或手动重试打开控制通道，空闲 500 毫秒后释放。窗口保持打开时，EncoDeck 也会把空闲的控制通道让给手机上的小米耳机 App（[#26](https://github.com/TIANLI0/EncoDeck/issues/26)）。
+
+---
+
+### Fixed
+
+- realme Buds Air 5 now tries the RFCOMM service through Windows Winsock first and waits 300 ms before the first handshake. This targets a timeout where Bluetooth connects but the earbuds do not respond to control requests ([#27](https://github.com/TIANLI0/EncoDeck/issues/27)).
+- EncoDeck attempts one status read after Xiaomi and Redmi earbuds connect. Further control sessions open for commands or manual retries and release the channel after 500 ms of inactivity, giving the Xiaomi Earbuds phone app room to connect even while the EncoDeck window is open ([#26](https://github.com/TIANLI0/EncoDeck/issues/26)).
+
+## [1.19.1-beta.1] - 2026-12-02 · 小米耳机与手机 App 共存 / Xiaomi earbuds alongside the phone app
+
+### 修复
+
+- 小米 / Redmi：电脑和手机双连时，手机上的小米耳机 App 不再反复显示“设备已断开”。这类耳机同一时间只接受一个控制连接，EncoDeck 现在只在窗口或面板打开、或执行命令（如快捷键）时占用它，其余时间空闲几秒后就释放给手机；界面继续显示耳机最后报告的电量和设置，再次打开时自动重新连接（[#26](https://github.com/TIANLI0/EncoDeck/issues/26)）。
+
+---
+
+### Fixed
+
+- Xiaomi / Redmi: with the earbuds dual-connected to the PC and a phone, the phone's Xiaomi Earbuds app no longer keeps showing them as disconnected. These earbuds take one control connection at a time; EncoDeck now holds it only while one of its windows or panels is open or a command (such as a hotkey) runs, and otherwise releases it to the phone after a few idle seconds. The last battery and settings the earbuds reported stay on show, and control reconnects by itself when EncoDeck opens again ([#26](https://github.com/TIANLI0/EncoDeck/issues/26)).
+
+## [1.19.0] - 2026-12-01 · REDMI Buds 8 Pro 适配与升级修复 / REDMI Buds 8 Pro support and an upgrade fix
+
+### 新增
+
+- 小米 / Redmi：耳机报告支持时，“音效”页新增“空间音频引擎”（小米 / 杜比音效）和“空间音频场景”（标准、音乐、视频、游戏、有声书）（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+
+### 改进
+
+- 降噪强度超过 10 档的耳机（如 REDMI Buds 8 Pro 的 20 档）分两行显示档位数字，不再挤成一排看不清（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+- 小米 / Redmi：从“关闭”切回降噪或通透时，恢复耳机上次的强度，不再落到最低档（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+- 小米 / Redmi：耳机稍后才生效的设置（如设备双连）会再确认一次，不再立即报“拒绝”；日志会记录每次写入和耳机读回的值，便于排查（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+
+### 修复
+
+- 从 1.16.0 及更早版本（自带运行时）直接更新到 1.17.0 及以后、且电脑已装 .NET 10 时，旧版留下的 .NET 运行时文件不再残留在安装目录里；此前 EncoDeck 会因此无法启动，提示 “You must install or update .NET”。已出现该问题的电脑，下载并运行本版本的安装包即可恢复（[#24](https://github.com/TIANLI0/EncoDeck/issues/24)）。
+- 小米 / Redmi：降噪切换到“关闭”时不再被 REDMI Buds 8 Pro 等耳机拒绝（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+- 小米 / Redmi：查找耳机改为左右耳分别播放，REDMI Buds 8 Pro 不再没有声音（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+- 小米 / Redmi：切换空间音频时，耳机同时调整了其他附带设置不再被误报为“拒绝”（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+
+---
+
+### Added
+
+- Xiaomi / Redmi: when the earbuds report them, the Sound page gains "Spatial audio engine" (Xiaomi / Dolby Audio) and "Spatial audio scene" (Standard, Music, Video, Game, Audiobooks) ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+
+### Improved
+
+- Earbuds with more than 10 noise cancelling steps (20 on the REDMI Buds 8 Pro) show the step numbers in two rows instead of squeezing them into one unreadable row ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+- Xiaomi / Redmi: switching from Off back to noise cancelling or transparency resumes the earbuds' last strength instead of the lowest step ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+- Xiaomi / Redmi: a setting the earbuds apply a moment later (such as dual connection) is checked once more instead of being reported as refused at once; the log records every write and the value the earbuds read back ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+
+### Fixed
+
+- Updating straight from 1.16.0 or earlier (runtimes included) to 1.17.0 or later on a PC that has .NET 10 no longer leaves the old version's .NET runtime files in the install folder; before, EncoDeck then failed to start with "You must install or update .NET". An install already affected recovers by downloading and running this version's setup ([#24](https://github.com/TIANLI0/EncoDeck/issues/24)).
+- Xiaomi / Redmi: turning noise control off is no longer refused by earbuds such as the REDMI Buds 8 Pro ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+- Xiaomi / Redmi: Find earbuds now rings the left and right earbud separately, so the REDMI Buds 8 Pro is no longer silent ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+- Xiaomi / Redmi: switching spatial audio is no longer reported as refused when the earbuds adjust other bits of the same setting along with it ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+
+## [1.19.0-beta.2] - 2026-11-29 · REDMI Buds 8 Pro 降噪与双连 / REDMI Buds 8 Pro noise control and dual connection
+
+### 改进
+
+- 降噪强度超过 10 档的耳机（如 REDMI Buds 8 Pro 的 20 档）分两行显示档位数字，不再挤成一排看不清（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+- 小米 / Redmi：从“关闭”切回降噪或通透时，恢复耳机上次的强度，不再落到最低档（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+- 小米 / Redmi：耳机稍后才生效的设置（如设备双连）会再确认一次，不再立即报“拒绝”；日志会记录每次写入和耳机读回的值，便于排查（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+
+---
+
+### Improved
+
+- Earbuds with more than 10 noise cancelling steps (20 on the REDMI Buds 8 Pro) show the step numbers in two rows instead of squeezing them into one unreadable row ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+- Xiaomi / Redmi: switching from Off back to noise cancelling or transparency resumes the earbuds' last strength instead of the lowest step ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+- Xiaomi / Redmi: a setting the earbuds apply a moment later (such as dual connection) is checked once more instead of being reported as refused at once; the log records every write and the value the earbuds read back ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+
+## [1.19.0-beta.1] - 2026-11-29 · REDMI Buds 8 Pro 适配改进 / REDMI Buds 8 Pro improvements
+
+### 新增
+
+- 小米 / Redmi：耳机报告支持时，“音效”页新增“空间音频引擎”（小米 / 杜比音效）和“空间音频场景”（标准、音乐、视频、游戏、有声书）（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+
+### 修复
+
+- 小米 / Redmi：降噪切换到“关闭”时不再被 REDMI Buds 8 Pro 等耳机拒绝（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+- 小米 / Redmi：查找耳机改为左右耳分别播放，REDMI Buds 8 Pro 不再没有声音（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+- 小米 / Redmi：切换空间音频时，耳机同时调整了其他附带设置不再被误报为“拒绝”（[#23](https://github.com/TIANLI0/EncoDeck/issues/23)）。
+
+---
+
+### Added
+
+- Xiaomi / Redmi: when the earbuds report them, the Sound page gains "Spatial audio engine" (Xiaomi / Dolby Audio) and "Spatial audio scene" (Standard, Music, Video, Game, Audiobooks) ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+
+### Fixed
+
+- Xiaomi / Redmi: turning noise control off is no longer refused by earbuds such as the REDMI Buds 8 Pro ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+- Xiaomi / Redmi: Find earbuds now rings the left and right earbud separately, so the REDMI Buds 8 Pro is no longer silent ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+- Xiaomi / Redmi: switching spatial audio is no longer reported as refused when the earbuds adjust other bits of the same setting along with it ([#23](https://github.com/TIANLI0/EncoDeck/issues/23)).
+
 ## [1.18.3-hires] - 2026-11-29 · 修复驱动装不上：清除被取代的旧驱动包 / Fix the driver install: the superseded driver packages are removed first
 
 ### 修复

@@ -24,6 +24,12 @@ namespace EncoDeck.Bluetooth.Control;
 ///                                          (until the user retries or the link reconnects)
 /// </code>
 /// There is never more than one connection attempt in flight and never an unbounded retry loop.
+/// <para>
+/// Earbuds that accept only one control connection at a time (Xiaomi / Redmi: while this PC holds it, the phone's
+/// Xiaomi Earbuds app shows them as disconnected) get one read on a fresh link. After that, commands can
+/// open the channel with <see cref="AcquireLease"/>. Following <see cref="DefaultIdleRelease"/> without
+/// a command, the channel is released and <see cref="DeviceConnectionState.ControlReady"/> keeps the last values.
+/// </para>
 /// </summary>
 public sealed class ControlChannelSupervisor : IAsyncDisposable
 {
@@ -61,6 +67,18 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
     private Guid? _preferredSonyService;
     private bool _xiaomiAvoidGatt;
 
+    /// <summary>How long a shared control channel stays open after initialization or the last command.</summary>
+    public static readonly TimeSpan DefaultIdleRelease = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>The earbuds take one control connection at a time; see the class remarks.</summary>
+    private readonly bool _sharesControl;
+    private readonly TimeSpan _idleRelease;
+    private int _leases;
+    private DateTimeOffset _lastActivity;
+    private bool _readySinceLink;
+    private int _leaseRequested;
+    private TaskCompletionSource _stateChanged = NewWake();
+
     public ControlChannelSupervisor(
         DeviceIdentity identity,
         IControllableProfile profile,
@@ -73,9 +91,12 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
         TimeProvider? time = null,
         IProtocolTrace? trace = null,
         TimeSpan? linkSettleDelay = null,
-        DeviceConnectionState? idleState = null)
+        DeviceConnectionState? idleState = null,
+        TimeSpan? idleRelease = null)
     {
         _idleState = idleState;
+        _sharesControl = profile.Brand == "xiaomi";
+        _idleRelease = idleRelease ?? DefaultIdleRelease;
         _identity = identity;
         _profile = profile;
         _link = link;
@@ -117,6 +138,100 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
     {
         lock (_gate) _manualRetry = true;
         Wake();
+    }
+
+    /// <summary>Whether the control channel is released when idle, so commands must go through <see cref="AcquireLease"/>.</summary>
+    public bool ReleasesWhenIdle => _sharesControl;
+
+    /// <summary>
+    /// Keeps a shared control channel open (and opens it when it was released) until the lease is disposed. Take it
+    /// before reading <see cref="Controller"/>, then <see cref="WaitForControllerAsync"/> when that is null.
+    /// </summary>
+    public IDisposable AcquireLease()
+    {
+        bool reopen;
+        lock (_gate)
+        {
+            _leases++;
+            reopen = _sharesControl && _controller is null;
+        }
+        if (reopen)
+        {
+            Interlocked.Exchange(ref _leaseRequested, 1);
+            Wake();
+        }
+        return new Lease(this);
+    }
+
+    private void ReleaseLease()
+    {
+        lock (_gate)
+        {
+            _leases--;
+            _lastActivity = _time.GetUtcNow();
+        }
+        // Restarts the idle timer of the session being served.
+        Wake();
+    }
+
+    private sealed class Lease(ControlChannelSupervisor owner) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0) owner.ReleaseLease();
+        }
+    }
+
+    /// <summary>
+    /// Waits until the control channel is ready (null when the link is down, retries end in ControlUnavailable or
+    /// <paramref name="timeout"/> passes). For shared channels reopened by <see cref="AcquireLease"/>.
+    /// </summary>
+    public async Task<IDeviceController?> WaitForControllerAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        var deadline = _time.GetUtcNow() + timeout;
+        bool changed = false;
+        while (true)
+        {
+            Task signal;
+            lock (_gate)
+            {
+                if (_controller is { } ready) return ready;
+                signal = _stateChanged.Task;
+            }
+            if (!_link.IsConnected || _held) return null;
+            // A ControlUnavailable from before the lease is stale: the lease starts the retries over.
+            if (changed && _store.Current.Connection == DeviceConnectionState.ControlUnavailable) return null;
+            var remaining = deadline - _time.GetUtcNow();
+            if (remaining <= TimeSpan.Zero || cancellationToken.IsCancellationRequested) return null;
+            using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            await Task.WhenAny(signal, _stopped, Task.Delay(remaining, _time, timer.Token)).ConfigureAwait(false);
+            timer.Cancel();
+            if (_lifetime.IsCancellationRequested) return null;
+            changed |= signal.IsCompleted;
+        }
+    }
+
+    private bool CanRetryAutomatically
+    {
+        get
+        {
+            if (!_sharesControl) return true;
+            lock (_gate) return _leases > 0;
+        }
+    }
+
+    /// <summary>For a served shared session nothing needs: how long until it is released (zero: now); null while needed.</summary>
+    private TimeSpan? IdleReleaseIn()
+    {
+        if (!_sharesControl) return null;
+        lock (_gate)
+        {
+            if (_leases > 0) return null;
+            var remaining = _idleRelease - (_time.GetUtcNow() - _lastActivity);
+            return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
+        }
     }
 
     private volatile bool _held;
@@ -189,6 +304,7 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
         bool everLinked = false;
         bool linkWasUp = false;
         bool firstIteration = true;
+        bool initialRead = false;
         DateTimeOffset? restartSince = null;
 
         while (!ct.IsCancellationRequested)
@@ -208,6 +324,7 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
                 exhausted = false;
                 linkWasUp = false;
                 firstIteration = false;
+                _readySinceLink = false;
                 SetConnection(_idleState ?? (everLinked ? DeviceConnectionState.Disconnected : DeviceConnectionState.PairedNotConnected));
                 if (Interlocked.Exchange(ref _pageRequested, 0) == 1)
                 {
@@ -228,6 +345,8 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
                 everLinked = true;
                 attempt = 0;
                 exhausted = false;
+                _readySinceLink = false;
+                initialRead = _sharesControl;
                 SetConnection(DeviceConnectionState.AudioConnected);
                 if (!firstIteration)
                 {
@@ -237,7 +356,9 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
             }
             firstIteration = false;
 
-            if (TakeManualRetry() | Interlocked.Exchange(ref _transportChanged, 0) == 1 | Interlocked.Exchange(ref _linkDetailsChanged, 0) == 1)
+            bool manualRetry = TakeManualRetry();
+            if (manualRetry | Interlocked.Exchange(ref _transportChanged, 0) == 1 | Interlocked.Exchange(ref _linkDetailsChanged, 0) == 1
+                | Interlocked.Exchange(ref _leaseRequested, 0) == 1)
             {
                 attempt = 0;
                 exhausted = false;
@@ -250,13 +371,26 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
                 continue;
             }
 
-            SetConnection(DeviceConnectionState.ControlConnecting);
-            var outcome = await ConnectAndServeAsync(ct).ConfigureAwait(false);
+            if (!initialRead && !manualRetry && !CanRetryAutomatically)
+            {
+                // Keep cached controls usable once we've read them. A failed first read exposes the Retry action.
+                if (_store.Current.Connection is DeviceConnectionState.ControlConnecting or DeviceConnectionState.Reconnecting)
+                    SetConnection(_readySinceLink ? DeviceConnectionState.ControlReady : DeviceConnectionState.ControlUnavailable);
+                await WaitAsync(wake, null, ct).ConfigureAwait(false);
+                continue;
+            }
+
+            initialRead = false;
+            // Cached controls stay available while a lease opens a new session.
+            if (!_sharesControl || _store.Current.Connection != DeviceConnectionState.ControlReady)
+                SetConnection(DeviceConnectionState.ControlConnecting);
+            var outcome = await ConnectAndServeAsync(ct, reuseCapabilities: _sharesControl && _readySinceLink && !manualRetry).ConfigureAwait(false);
             if (ct.IsCancellationRequested) break;
 
             switch (outcome)
             {
                 case ServeOutcome.EndedByLinkOrUser:
+                case ServeOutcome.Released:
                     attempt = 0;
                     continue;
                 case ServeOutcome.Permanent:
@@ -264,6 +398,12 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
                     continue;
             }
 
+            if (!CanRetryAutomatically)
+            {
+                // Lost (or not reopened) while nothing needs it, e.g. another host took it: no retries until wanted.
+                attempt = 0;
+                continue;
+            }
             attempt++;
             if (_store.Current.LinkRestarting && restartSince is null) restartSince = _time.GetUtcNow();
             if (_store.Current.LinkRestarting && _time.GetUtcNow() - restartSince > LinkRestartGrace)
@@ -318,7 +458,7 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
     private bool EventPendingSinceAttempt()
     {
         if (!_link.IsConnected || _held) return true;
-        lock (_gate) return _manualRetry;
+        return HasManualRetry();
     }
 
     /// <summary>A transport change ends the session unless this session stays valid across it (then it is consumed).</summary>
@@ -338,9 +478,11 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
         Permanent,
         /// <summary>Session ended because the link dropped or the user asked to reconnect.</summary>
         EndedByLinkOrUser,
+        /// <summary>A shared control channel was closed after its idle timeout.</summary>
+        Released,
     }
 
-    private async Task<ServeOutcome> ConnectAndServeAsync(CancellationToken ct)
+    private async Task<ServeOutcome> ConnectAndServeAsync(CancellationToken ct, bool reuseCapabilities = false)
     {
         ChannelOpenResult open;
         try
@@ -396,7 +538,10 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
         IDeviceController? controller = null;
         try
         {
-            controller = profile.CreateController(open.Channel, new ControllerContext(_identity, _store, _allowExperimental, _loggers, _time, _trace));
+            controller = profile.CreateController(open.Channel, new ControllerContext(_identity, _store, _allowExperimental, _loggers, _time, _trace)
+            {
+                ReuseDiscoveredCapabilities = reuseCapabilities,
+            });
             var closed = controller.Closed;
             controller.CaseLidOpened += (_, _) => CaseLidOpened?.Invoke(this, EventArgs.Empty);
             bool initialized = await controller.InitializeAsync(ct).ConfigureAwait(false);
@@ -418,16 +563,31 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
                 return ServeOutcome.Failed;
             }
 
-            lock (_gate) _controller = controller;
+            lock (_gate)
+            {
+                _controller = controller;
+                _lastActivity = _time.GetUtcNow();
+            }
             if (_profile.Brand == "sony") _preferredSonyService = open.ServiceUuid;
             _xiaomiAvoidGatt = false;
+            _readySinceLink = true;
             SetConnection(DeviceConnectionState.ControlReady);
             _store.TryUpdate(_identity.DeviceId, s => s with { LastError = null });
 
             while (true)
             {
                 var wake = CurrentWake();
-                await Task.WhenAny(closed, wake.Task, _stopped).ConfigureAwait(false);
+                if (IdleReleaseIn() is { } releaseIn)
+                {
+                    if (releaseIn <= TimeSpan.Zero && TryReleaseIdle()) return ServeOutcome.Released;
+                    using var idleTimer = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    await Task.WhenAny(closed, wake.Task, _stopped, Task.Delay(releaseIn > TimeSpan.Zero ? releaseIn : _idleRelease, _time, idleTimer.Token)).ConfigureAwait(false);
+                    idleTimer.Cancel();
+                }
+                else
+                {
+                    await Task.WhenAny(closed, wake.Task, _stopped).ConfigureAwait(false);
+                }
                 if (ct.IsCancellationRequested) return ServeOutcome.EndedByLinkOrUser;
                 if (closed.IsCompleted)
                 {
@@ -435,7 +595,7 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
                     return _link.IsConnected ? ServeOutcome.Failed : ServeOutcome.EndedByLinkOrUser;
                 }
                 if (!_link.IsConnected) return ServeOutcome.EndedByLinkOrUser;
-                if (TakeManualRetry()) return ServeOutcome.EndedByLinkOrUser;
+                if (HasManualRetry()) return ServeOutcome.EndedByLinkOrUser;
                 if (TransportChangeEndsSession(keepOnTransportChange)) return ServeOutcome.EndedByLinkOrUser;
                 // Spurious wake (e.g. duplicate link-up event): keep serving.
             }
@@ -457,6 +617,21 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
             if (controller is not null) await controller.DisposeAsync().ConfigureAwait(false);
             else await open.Channel.DisposeAsync().ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Takes the controller away for an idle release unless a lease arrived in the meantime: leases are
+    /// counted under the same lock, so a command never gets a controller that is about to be disposed.
+    /// </summary>
+    private bool TryReleaseIdle()
+    {
+        lock (_gate)
+        {
+            if (_leases > 0 || _time.GetUtcNow() - _lastActivity < _idleRelease) return false;
+            _controller = null;
+        }
+        _logger.LogInformation("Releasing the idle control channel so other devices (the phone's app) can use it; audio stays connected");
+        return true;
     }
 
     /// <summary>After a failed handshake, prefers another control service for the next attempt.</summary>
@@ -486,17 +661,36 @@ public sealed class ControlChannelSupervisor : IAsyncDisposable
         }
     }
 
+    private bool HasManualRetry()
+    {
+        lock (_gate) return _manualRetry;
+    }
+
     private void SetConnection(DeviceConnectionState state)
     {
         bool leAudio = _link.IsLeAudio, bonded = _link.IsLeAudioBonded, viaBridge = _link.IsConnected && _link.IsViaBridge;
         var links = _link.LeAudioLinks;
-        _store.TryUpdate(_identity.DeviceId, s => s.Connection == state && s.IsLeAudio == leAudio && s.IsLeAudioBonded == bonded && s.LeAudioLinks == links && s.LinkViaBridge == viaBridge
-            ? s : s with
-            {
-                Connection = state, IsLeAudio = leAudio, IsLeAudioBonded = bonded, LeAudioLinks = links, LinkViaBridge = viaBridge,
-                // An expected restart (the X5s Pro on an LDAC change) clears once the new session is up.
-                LinkRestarting = s.LinkRestarting && state != DeviceConnectionState.ControlReady,
-            });
+        bool changed = false;
+        _store.TryUpdate(_identity.DeviceId, s =>
+        {
+            changed = s.Connection != state;
+            return s.Connection == state && s.IsLeAudio == leAudio && s.IsLeAudioBonded == bonded && s.LeAudioLinks == links && s.LinkViaBridge == viaBridge
+                ? s : s with
+                {
+                    Connection = state, IsLeAudio = leAudio, IsLeAudioBonded = bonded, LeAudioLinks = links, LinkViaBridge = viaBridge,
+                    // An expected restart (the X5s Pro on an LDAC change) clears once the new session is up.
+                    LinkRestarting = s.LinkRestarting && state != DeviceConnectionState.ControlReady,
+                };
+        });
+        // Wakes WaitForControllerAsync: on every change, and on ControlReady always (a reopened standby session keeps it).
+        if (!changed && state != DeviceConnectionState.ControlReady) return;
+        TaskCompletionSource previous;
+        lock (_gate)
+        {
+            previous = _stateChanged;
+            _stateChanged = NewWake();
+        }
+        previous.TrySetResult();
     }
 
     private void SetError(string message, string? resourceKey = null)

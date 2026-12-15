@@ -48,14 +48,36 @@ public sealed partial class LhdcSettings : UserControl
     // area back after the deployment is over.
     private bool _deploying;
 
-    // The observed line is rebuilt whenever the live bitrate changes, so the parts that stay the
-    // same are kept apart from the bitrate itself.
-    private string _observedHead = "", _observedTail = "";
-    // The bitrate the LHDC service is really playing, as it publishes it.
-    private int _activeKbps;
-    // The bitrate ceiling the service applies, as it publishes it: the upper limit with the
-    // adaptive control on, the fixed tier with it off. Zero when the service publishes none.
-    private int _ceilingKbps;
+    /// <summary>The negotiated capability set and the format lists built from it.</summary>
+    private sealed record Capabilities(string Hex, int Mtu, int MaxKbps, int[] Rates, int[] Depths, Dictionary<int, int[]> Bitrates)
+    {
+        public static readonly Capabilities None = new("", 0, 0, [], [], []);
+        public bool Missing => Hex.Length == 0;
+    }
+
+    /// <summary>Everything one status read found out about an earbud, committed to the card at once.</summary>
+    private sealed record Snapshot(string Instance, string Mode, bool Found, bool HeyMelody, Capabilities Caps, bool? HiResEnabled, bool HiResUnsupported);
+
+    // Kept across page visits: the card shows the last known state at once and refreshes it in
+    // the background, instead of starting empty and greyed out every time the page opens.
+    private static LhdcDevice[]? s_devices;
+    private static Snapshot? s_snapshot;
+    // profile-options is a pure function of the capability set and the MTU, so its answer is
+    // cached instead of starting a backend process for it on every refresh.
+    private static readonly Dictionary<string, Capabilities> s_options = new(StringComparer.Ordinal);
+
+    // Status reads run apart from the operations: they leave the format choices usable. Each
+    // read takes a version, and a read that is overtaken by a newer one drops its result.
+    private int _readVersion, _reads;
+
+    // The live bitrate panel follows the values the service publishes, once a second.
+    private const double HistorySeconds = 120;
+    private static readonly List<(DateTime At, int Kbps)> s_history = [];
+    private static int s_lastCeiling;
+    private LhdcLiveStatus? _live;
+    private LhdcMediaMonitor _monitor = new();
+    private LhdcMediaSample? _media;
+    private LhdcInstalledProfile? _installed;
     private DispatcherQueueTimer? _liveTimer;
     private bool _liveQuery;
 
@@ -75,8 +97,12 @@ public sealed partial class LhdcSettings : UserControl
             // the component anyway.
             _hiRes = new LhdcHiResService(LhdcCompanion.IsReady ? LhdcCompanion.Backend : new LhdcBackend("", ""));
             Cancel.Content = Loc.Get("Lhdc_Cancel");
-            CheckUpdates.Content = Loc.Get("Component_CheckUpdates");
-            Uninstall.Content = Loc.Get("Component_Uninstall");
+            CheckUpdates.Text = Loc.Get("Component_CheckUpdates");
+            Uninstall.Text = Loc.Get("Component_Uninstall");
+            ToolTipService.SetToolTip(Manage, Loc.Get("Lhdc_Manage"));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Manage, Loc.Get("Lhdc_Manage"));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(BufferMeter, Loc.Get("Lhdc_Buffer"));
+            MediaUnavailable.Text = Loc.Get("Lhdc_NoSample");
             Devices.Header = Loc.Get("Lhdc_Device");
             Rate.Header = Loc.Get("Lhdc_Rate");
             Depth.Header = Loc.Get("Lhdc_Depth");
@@ -89,9 +115,15 @@ public sealed partial class LhdcSettings : UserControl
             RebuildChoices();
             Status.Text = StatusText();
             Sync();
+            // The live panel needs no backend process, so it starts before anything else.
+            _liveTimer = DispatcherQueue.CreateTimer();
+            _liveTimer.Interval = TimeSpan.FromSeconds(1);
+            _liveTimer.Tick += OnLiveTick;
+            _liveTimer.Start();
+            OnLiveTick(_liveTimer, null!);
             if (LhdcCompanion.IsReady)
             {
-                await Operate(RefreshDevices);
+                await Read(() => RefreshDevices(fromCache: true));
             }
             // At most once a day, quietly: a later component release can arrive without an app update.
             try
@@ -103,14 +135,17 @@ public sealed partial class LhdcSettings : UserControl
                 }
             }
             catch (Exception ex) when (ex is not OutOfMemoryException) { }
-            // The service publishes the bitrate it is really playing, so the observed line can
-            // follow it while the earbuds keep playing.
-            _liveTimer = DispatcherQueue.CreateTimer();
-            _liveTimer.Interval = TimeSpan.FromSeconds(3);
-            _liveTimer.Tick += OnLiveTick;
-            _liveTimer.Start();
         };
-        Unloaded += (_, _) => { _download?.Cancel(); _liveTimer?.Stop(); };
+        Unloaded += (_, _) =>
+        {
+            _download?.Cancel();
+            _liveTimer?.Stop();
+            _liveTimer = null;
+            _monitor = new();
+            _media = null;
+            _live = null;
+            LivePanel.Visibility = Visibility.Collapsed;
+        };
     }
 
     /// <summary>The state, and which component build is installed (an app update keeps using it until a newer pin is downloaded).</summary>
@@ -133,13 +168,20 @@ public sealed partial class LhdcSettings : UserControl
         if (PackageIdentity.IsPackaged) Download.Content = Loc.Get("Lhdc_StoreDisabled");
         StandaloneLink.Visibility = PackageIdentity.IsPackaged ? Visibility.Visible : Visibility.Collapsed;
         bool manage = !PackageIdentity.IsPackaged && LhdcCompanion.StatusKey is "Lhdc_Ready" or "Lhdc_Missing" or "Lhdc_Unpublished";
-        CheckUpdates.Visibility = manage && _download is null ? Visibility.Visible : Visibility.Collapsed;
-        Uninstall.Visibility = manage && LhdcCompanion.IsDownloaded && _download is null ? Visibility.Visible : Visibility.Collapsed;
-        CheckUpdates.IsEnabled = Uninstall.IsEnabled = !_busy;
-        Devices.IsEnabled = Rate.IsEnabled = Depth.IsEnabled = Bitrate.IsEnabled = Adaptive.IsEnabled = Refresh.IsEnabled = !_busy;
+        Summary.Visibility = LhdcCompanion.IsReady ? Visibility.Collapsed : Visibility.Visible;
+        DownloadRow.Visibility = _download != null ? Visibility.Visible : Download.Visibility;
+        Manage.Visibility = manage && _download is null ? Visibility.Visible : Visibility.Collapsed;
+        UninstallSeparator.Visibility = Uninstall.Visibility = LhdcCompanion.IsDownloaded ? Visibility.Visible : Visibility.Collapsed;
+        // A status read leaves the choices usable: only what acts on its result waits for it.
+        bool reading = _reads > 0;
+        Manage.IsEnabled = CheckUpdates.IsEnabled = Uninstall.IsEnabled = !_busy && !reading;
+        Devices.IsEnabled = Rate.IsEnabled = Depth.IsEnabled = Bitrate.IsEnabled = Adaptive.IsEnabled = !_busy;
+        Refresh.IsEnabled = !_busy && !reading;
         // The switch only reflects a state the earbud confirmed; an unknown state stays disabled.
-        HiRes.IsEnabled = !_busy && _hiResEnabled.HasValue;
-        Apply.IsEnabled = Restore.IsEnabled = !_busy && Devices.SelectedItem is LhdcDevice;
+        HiRes.IsEnabled = !_busy && !reading && _hiResEnabled.HasValue;
+        Apply.IsEnabled = Restore.IsEnabled = !_busy && !reading && Devices.SelectedItem is LhdcDevice;
+        Reading.IsActive = reading || _busy;
+        Reading.Visibility = Reading.IsActive ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
@@ -162,14 +204,41 @@ public sealed partial class LhdcSettings : UserControl
         }
     }
 
-    private async Task RefreshDevices()
+    /// <summary>
+    /// Runs a status read. Unlike an operation it does not lock the card: the choices stay
+    /// usable, and only the buttons that act on the result wait for it. An operation that is
+    /// running reads the status itself when it is done, so a read is not started next to it.
+    /// </summary>
+    private async Task Read(Func<Task> read)
     {
-        var backend = LhdcCompanion.Backend;
-        var targets = await backend.QueryAsync(null, "targets");
-        string? selected = (Devices.SelectedItem as LhdcDevice)?.Instance ?? Text(targets, "selected_instance");
+        if (_busy) return;
+        _reads++;
+        CardNotice.Hide(Notice);
+        Sync();
+        try { await read(); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { CardNotice.ShowError(Notice, ex); }
+        finally
+        {
+            _reads--;
+            if (!_busy) Status.Text = StatusText();
+            Sync();
+        }
+    }
+
+    /// <summary>The paired earbuds the backend knows, and the one it has selected.</summary>
+    private static async Task<(LhdcDevice[] Devices, string? Selected)> QueryDevicesAsync()
+    {
+        var targets = await LhdcCompanion.Backend.QueryAsync(null, "targets");
         var devices = (targets["devices"] as JsonArray ?? [])
             .Select(d => new LhdcDevice(Text(d, "instance") ?? "", Text(d, "name") ?? "", Text(d, "address") ?? ""))
             .Where(d => d.Instance.Length > 0).ToArray();
+        return (devices, Text(targets, "selected_instance"));
+    }
+
+    /// <summary>Fills the device list; returns the instance that is selected afterwards.</summary>
+    private string? ShowDevices(LhdcDevice[] devices, string? selected)
+    {
+        s_devices = devices;
         _syncing = true;
         try
         {
@@ -177,84 +246,81 @@ public sealed partial class LhdcSettings : UserControl
             Devices.SelectedItem = devices.FirstOrDefault(d => d.Instance.Equals(selected, StringComparison.OrdinalIgnoreCase));
         }
         finally { _syncing = false; }
+        return (Devices.SelectedItem as LhdcDevice)?.Instance;
+    }
+
+    /// <summary>
+    /// Reads the device list and the selected earbud's status. With <paramref name="fromCache"/>
+    /// the list from the last visit is shown at once and the status read starts right away; the
+    /// list is read again next to it, and the status only once more if the selection changed.
+    /// </summary>
+    private async Task RefreshDevices(bool fromCache = false)
+    {
+        string? current = (Devices.SelectedItem as LhdcDevice)?.Instance;
+        if (fromCache && s_devices is { Length: > 0 } cached)
+        {
+            current = ShowDevices(cached, current ?? s_snapshot?.Instance);
+            var list = QueryDevicesAsync();
+            var status = ReadStatus();
+            await Task.WhenAll(list, status);
+            var (devices, selected) = list.Result;
+            // The user may have picked another earbud meanwhile; that choice is kept, and its
+            // own read is already running.
+            string? before = (Devices.SelectedItem as LhdcDevice)?.Instance;
+            string? now = ShowDevices(devices, before ?? selected);
+            if (!string.Equals(now, before, StringComparison.OrdinalIgnoreCase)) await ReadStatus();
+            return;
+        }
+        var (fresh, chosen) = await QueryDevicesAsync();
+        ShowDevices(fresh, current ?? chosen);
         await ReadStatus();
     }
 
+    private async Task RefreshDevices() => await RefreshDevices(fromCache: false);
+
+    /// <summary>
+    /// Reads the selected earbud's status. The backend queries that do not depend on each other
+    /// run side by side, and the result is committed to the card in one step, so the card never
+    /// shows a half-read state and a read that was overtaken by a newer one changes nothing.
+    /// </summary>
     private async Task ReadStatus(bool waitForDevice = false)
     {
-        Observed.Text = "";
-        _observedHead = "";
-        _observedTail = "";
-        _activeKbps = 0;
-        _ceilingKbps = 0;
-        HiResRow.Visibility = Visibility.Collapsed;
-        _capabilities = "";
-        _mediaMtu = 0;
-        _maxKbps = 0;
-        _allowedRates = [];
-        _allowedDepths = [];
-        _bitratesByRate = [];
-        _hiResEnabled = null;
-        _hiResUnsupported = false;
-        _capabilitiesMissing = false;
-        ApplyInstalledProfile();
+        int version = ++_readVersion;
         if (Devices.SelectedItem is not LhdcDevice device)
         {
+            Commit(null);
             Observed.Text = Loc.Get("Lhdc_SelectDevice");
-            RebuildChoices();
-            UpdateHiRes();
             return;
         }
+        // The last state known for this earbud is shown while it is read again.
+        if (s_snapshot is { } last && last.Instance == device.Instance && _capabilities.Length == 0 && _observedHead.Length == 0)
+            Commit(last);
         var backend = LhdcCompanion.Backend;
-        var target = await backend.QueryAsync(device.Instance, "target");
+        var targetTask = backend.QueryAsync(device.Instance, "target");
+        var inventoryTask = backend.QueryAsync(device.Instance, "inspect");
+        var audio = await backend.QueryAsync(device.Instance, "audio-status");
+        var capsTask = ReadCapabilitiesAsync(device, audio);
+        var target = await targetTask;
         bool found = target["found"]?.GetValue<bool>() == true;
         bool connected = target["connected"]?.GetValue<bool>() == true;
         bool heyMelody = target["hey_melody"]?.GetValue<bool>() == true;
-        var inventory = await backend.QueryAsync(device.Instance, "inspect");
-        var audio = await backend.QueryAsync(device.Instance, "audio-status");
+        // The earbud EncoDeck drives itself is read over its own control channel, which needs
+        // no Windows A2DP link; every other earbud goes through the upstream CLI, which needs
+        // the earbud to be connected to Windows.
+        var hiResTask = heyMelody && _hiRes is not null && _hiRes.CanRead(device, connected)
+            ? ReadHiResAsync(device, waitForDevice) : Task.FromResult<(bool?, bool)>((null, false));
+        var inventory = await inventoryTask;
+        var caps = await capsTask;
+        var (hiResEnabled, hiResUnsupported) = await hiResTask;
+        if (version != _readVersion) return;
+
         var entry = (inventory["devices"] as JsonArray ?? []).FirstOrDefault(d => string.Equals(Text(d, "instance_id"), device.Instance, StringComparison.OrdinalIgnoreCase));
         string service = Text(entry, "service") ?? "";
         string mode = service == "BthA2dp" ? Loc.Get("Lhdc_WindowsMode")
             : service == "lhdc-transport" && audio["running"]?.GetValue<bool>() == true ? "LHDC V5" : Loc.Get("Lhdc_UnknownMode");
-        int active = audio["active_kbps"]?.GetValue<int>() ?? 0;
-        // The service publishes the ceiling it applies next to the tier it plays. With the
-        // adaptive control on the tier follows the connection and stays below the ceiling.
-        int? ceiling = Number(audio["ceiling_kbps"]);
-        if (ceiling is null or 0) ceiling = LhdcBackend.InstalledCeiling();
-        await ReadCapabilitiesAsync(device, audio);
+        var snapshot = new Snapshot(device.Instance, mode, found, heyMelody, caps, hiResEnabled, hiResUnsupported);
+        Commit(snapshot);
 
-        if (heyMelody)
-        {
-            HiResRow.Visibility = Visibility.Visible;
-            // The earbud EncoDeck drives itself is read over its own control channel, which needs
-            // no Windows A2DP link; every other earbud goes through the upstream CLI, which
-            // needs the earbud to be connected to Windows.
-            if (_hiRes is not null && _hiRes.CanRead(device, connected))
-            {
-                try
-                {
-                    var state = await _hiRes.ReadAsync(device, waitForDevice);
-                    if (state is null)
-                    {
-                        // The earbud did not answer on its control channel; the state stays unknown.
-                        _hiResEnabled = null;
-                        _hiResUnsupported = false;
-                    }
-                    else
-                    {
-                        _hiResEnabled = state.Enabled;
-                        _hiResUnsupported = !state.Supported;
-                    }
-                }
-                catch (Exception)
-                {
-                    _hiResEnabled = null;
-                    _hiResUnsupported = false;
-                }
-            }
-        }
-        // An earbud with Hi-Res on advertises more than the negotiated capability set describes.
-        _capabilitiesStale = _hiResEnabled == true && _maxKbps <= 400;
         if (_capabilitiesStale && !_negotiated)
         {
             // The driver cached the capabilities from before the switch was turned on: let it
@@ -262,104 +328,259 @@ public sealed partial class LhdcSettings : UserControl
             _negotiated = true;
             Status.Text = Loc.Get("Lhdc_Negotiating");
             if (await RefreshCapabilitiesAsync(device, request: true))
-                await ReadCapabilitiesAsync(device, await backend.QueryAsync(device.Instance, "audio-status"));
+            {
+                caps = await ReadCapabilitiesAsync(device, await backend.QueryAsync(device.Instance, "audio-status"));
+                if (version != _readVersion) return;
+                Commit(snapshot with { Caps = caps });
+            }
         }
+    }
+
+    private async Task<(bool?, bool)> ReadHiResAsync(LhdcDevice device, bool waitForDevice)
+    {
+        try
+        {
+            var state = await _hiRes!.ReadAsync(device, waitForDevice);
+            // An earbud that did not answer on its control channel stays unknown.
+            return state is null ? (null, false) : (state.Enabled, !state.Supported);
+        }
+        catch (Exception) { return (null, false); }
+    }
+
+    // The parts of the observed line: the mode, then the notes that belong to the negotiation.
+    private string _observedHead = "", _observedTail = "";
+
+    /// <summary>Shows a status read on the card. Null clears it: no earbud is selected.</summary>
+    private void Commit(Snapshot? snapshot)
+    {
+        var caps = snapshot?.Caps ?? Capabilities.None;
+        _capabilities = caps.Hex;
+        _mediaMtu = caps.Mtu;
+        _maxKbps = caps.MaxKbps;
+        _allowedRates = caps.Rates;
+        _allowedDepths = caps.Depths;
+        _bitratesByRate = caps.Bitrates;
+        // Without a capability set the driver has not negotiated with the earbud yet: the lists
+        // that are built from it are the fallback table, not the earbud's own capabilities.
+        _capabilitiesMissing = snapshot is not null && caps.Missing;
+        _hiResEnabled = snapshot?.HiResEnabled;
+        _hiResUnsupported = snapshot?.HiResUnsupported ?? false;
+        HiResRow.Visibility = snapshot?.HeyMelody == true ? Visibility.Visible : Visibility.Collapsed;
+        // An earbud with Hi-Res on advertises more than the negotiated capability set describes.
+        _capabilitiesStale = _hiResEnabled == true && _maxKbps <= 400;
+        ApplyInstalledProfile();
         RebuildChoices();
         UpdateHiRes();
-        // The observed line is rebuilt whenever the live bitrate changes, so everything that does
-        // not change with it is kept in its own part.
-        _observedHead = Loc.Format("Lhdc_Observed", mode);
-        _observedTail = _maxKbps > 0 ? " · " + Loc.Format("Lhdc_NegotiatedLimit", _maxKbps) : "";
+        if (snapshot is null)
+        {
+            _observedHead = _observedTail = "";
+            Observed.Text = "";
+            RenderLive();
+            return;
+        }
+        s_snapshot = snapshot;
+        _observedHead = Loc.Format("Lhdc_Observed", snapshot.Mode);
+        _observedTail = "";
         // A driver that has not negotiated with the earbud has no limit to show: say so instead
         // of letting the missing limit look like a negotiated one.
         if (_capabilitiesMissing) _observedTail += " · " + Loc.Get("Lhdc_CapabilitiesNotNegotiated");
         // A stale set only exists when there is a set at all.
         if (_capabilitiesStale && !_capabilitiesMissing) _observedTail += " · " + Loc.Get("Lhdc_NegotiatedStale");
-        if (!found) _observedTail += " · " + Loc.Get("Lhdc_DeviceMissing");
-        _activeKbps = active;
-        _ceilingKbps = ceiling is int limit && limit > 0 ? limit : 0;
-        RenderObserved();
+        if (!snapshot.Found) _observedTail += " · " + Loc.Get("Lhdc_DeviceMissing");
+        Observed.Text = _observedHead + _observedTail;
+        // The negotiated limit is the scale of the live panel.
+        RenderLive();
     }
 
     /// <summary>
-    /// Rebuilds the observed line from its parts: the mode, the live bitrate and the notes that
-    /// belong to the current negotiation.
+    /// Follows what the LHDC service is playing. The values are read straight from what the
+    /// service publishes, without a backend process, so the panel can follow the adaptive
+    /// control every second without touching the Bluetooth stack or the device tree.
     /// </summary>
-    private void RenderObserved()
-    {
-        if (_observedHead.Length == 0) return;
-        // The ceiling the service applies and the tier it really plays are two values: with
-        // the adaptive control on the tier follows the connection and stays below the
-        // ceiling, so both are named when they differ. A ceiling that matches the tier adds
-        // nothing, and a service that publishes none keeps the plain tier.
-        string bitrate = _activeKbps > 0
-            ? _ceilingKbps > 0 && _ceilingKbps != _activeKbps
-                ? " · " + Loc.Format("Lhdc_Ceiling", _ceilingKbps) + " · " + Loc.Format("Lhdc_Current", _activeKbps)
-                : $" · {_activeKbps} kbps"
-            : "";
-        Observed.Text = _observedHead + bitrate + _observedTail;
-    }
-
-    /// <summary>
-    /// Follows the bitrate the LHDC service is really playing. The service publishes it when the
-    /// stream starts and whenever the adaptive control changes it, so the observed line shows the
-    /// current bitrate while the earbuds play.
-    /// </summary>
-    /// <remarks>
-    /// The query asks the service for the published bitrate alone. The wider status query also
-    /// enumerates the paired devices and asks the Bluetooth stack about them, and doing that every
-    /// few seconds while the earbuds are playing touches the radio the stream runs on.
-    /// </remarks>
     private async void OnLiveTick(DispatcherQueueTimer sender, object args)
     {
-        if (_busy || _liveQuery || !LhdcCompanion.IsReady) return;
-        if (Devices.SelectedItem is not LhdcDevice device) return;
+        if (_liveQuery) return;
         _liveQuery = true;
         try
         {
-            var audio = await LhdcCompanion.Backend.QueryAsync(device.Instance, "active-bitrate");
-            int active = audio["active_kbps"]?.GetValue<int>() ?? 0;
-            // The service publishes the ceiling it applies in the registry as well, so the
-            // observed line follows it while the earbuds play.
-            int? ceiling = LhdcBackend.InstalledCeiling();
-            int limit = ceiling is int value && value > 0 ? value : 0;
-            if (active == _activeKbps && limit == _ceilingKbps) return;
-            _activeKbps = active;
-            _ceilingKbps = limit;
-            RenderObserved();
+            var monitor = _monitor;
+            bool ready = LhdcCompanion.IsReady;
+            var (live, media, installed) = await Task.Run(() =>
+            {
+                var status = ready ? LhdcBackend.ReadLiveStatus() : null;
+                return (status, monitor.Read(status), ready ? LhdcBackend.InstalledProfile() : null);
+            });
+            if (sender != _liveTimer || _liveTimer is null) return;
+            _media = media;
+            _installed = installed;
+            Record(live);
+            _live = live;
+            RenderLive();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { }
         finally { _liveQuery = false; }
     }
 
+    /// <summary>Adds a sample to the history; a gap of more than a few seconds starts it anew.</summary>
+    private static void Record(LhdcLiveStatus? live)
+    {
+        DateTime now = DateTime.UtcNow;
+        if (s_history.Count > 0 && (now - s_history[^1].At).TotalSeconds > 5) s_history.Clear();
+        s_history.Add((now, live?.Playing == true ? live.ActiveKbps : 0));
+        s_history.RemoveAll(s => (now - s.At).TotalSeconds > HistorySeconds);
+        if (live?.CeilingKbps > 0) s_lastCeiling = live.CeilingKbps;
+        else if (live?.Playing != true) s_lastCeiling = 0;
+    }
+
+    /// <summary>The top of the panel's scale: the negotiated limit, or what has been seen.</summary>
+    private int ScaleKbps()
+    {
+        int top = _maxKbps > 0 ? _maxKbps : 1000;
+        top = Math.Max(top, _live?.CeilingKbps ?? 0);
+        foreach (var (_, kbps) in s_history) top = Math.Max(top, kbps);
+        return top;
+    }
+
+    private void RenderLive()
+    {
+        if (!LhdcCompanion.IsReady || _live is not { } live)
+        {
+            LivePanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+        LivePanel.Visibility = Visibility.Visible;
+        int scale = ScaleKbps();
+        var installed = _installed;
+        PlayingPanel.Visibility = live.Playing ? Visibility.Visible : Visibility.Collapsed;
+        if (!live.Running)
+        {
+            SetDot("TextFillColorDisabledBrush");
+            LiveState.Text = Loc.Get("Lhdc_LiveStopped");
+            LiveKbps.Text = "—";
+            LiveFormat.Text = "";
+        }
+        else if (!live.Playing)
+        {
+            SetDot("TextFillColorDisabledBrush");
+            LiveState.Text = Loc.Get("Lhdc_LiveIdle");
+            LiveKbps.Text = "—";
+            // Idle, the profile the next stream starts with is the useful thing to show.
+            LiveFormat.Text = installed is null ? ""
+                : Loc.Format("Lhdc_LiveNext", installed.SampleRate / 1000.0, installed.Bits, installed.Kbps);
+        }
+        else
+        {
+            // The adaptive control plays a lower tier than its ceiling while the link cannot carry it.
+            bool lowered = live.CeilingKbps > 0 && live.ActiveKbps < live.CeilingKbps;
+            SetDot(lowered ? "SystemFillColorCautionBrush" : "SystemFillColorSuccessBrush");
+            LiveState.Text = lowered ? Loc.Format("Lhdc_LiveLowered", live.CeilingKbps) : Loc.Get("Lhdc_LivePlaying");
+            LiveKbps.Text = live.ActiveKbps.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            LiveFormat.Text = live.SampleRate > 0 ? Loc.Format("Lhdc_LiveNowFormat", live.SampleRate / 1000.0, live.Bits) : "";
+        }
+        if (!live.Playing) return;
+        RenderMedia(_media);
+
+        var limits = new List<string>();
+        if (live.Playing && live.CeilingKbps > 0) limits.Add(Loc.Format("Lhdc_LiveCeiling", live.CeilingKbps));
+        if (installed is not null) limits.Add(Loc.Get(installed.Adaptive ? "Lhdc_LiveAdaptiveOn" : "Lhdc_LiveAdaptiveOff"));
+        if (_maxKbps > 0) limits.Add(Loc.Format("Lhdc_LiveLimit", _maxKbps));
+        LiveLimits.Text = string.Join(" · ", limits);
+
+        var playing = s_history.Where(s => s.Kbps > 0).Select(s => s.Kbps).ToArray();
+        int changes = 0;
+        for (int i = 1; i < s_history.Count; i++)
+            if (s_history[i].Kbps > 0 && s_history[i - 1].Kbps > 0 && s_history[i].Kbps != s_history[i - 1].Kbps) changes++;
+        LiveRange.Text = playing.Length < 2 ? ""
+            : playing.Min() == playing.Max() ? Loc.Format("Lhdc_LiveSteady", playing[0])
+            : Loc.Format("Lhdc_LiveRange", playing.Min(), playing.Max(), changes);
+        DrawHistory(scale);
+    }
+
+    private void RenderMedia(LhdcMediaSample? media)
+    {
+        bool high = media?.High == true;
+        bool skipped = media?.RecentSkipMs > 0;
+        BufferLabel.Text = Loc.Get(high ? "Lhdc_BufferHigh" : "Lhdc_Buffer");
+        BufferValue.Text = media is null ? "—" : $"{media.QueueMs:0.#} / {media.LimitMs:0.#} ms";
+        BufferMeter.Visibility = media is null ? Visibility.Collapsed : Visibility.Visible;
+        MediaUnavailable.Visibility = media is null ? Visibility.Visible : Visibility.Collapsed;
+        BufferMeter.Value = media is null ? 0 : media.QueueMs / media.LimitMs;
+        BufferMeter.ShowPaused = high;
+        SkipLabel.Text = skipped ? Loc.Format("Lhdc_RecentSkip", media!.RecentSkipMs!.Value) : Loc.Get("Lhdc_Skipped");
+        SkipValue.Text = media?.SkippedMs is double ms ? $"{ms:0.##} ms" : "—";
+        string color = skipped ? "SystemFillColorCriticalBrush" : high ? "SystemFillColorCautionBrush" : "";
+        if (color.Length > 0) SetDot(color);
+        SkipValue.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
+            skipped ? "SystemFillColorCriticalBrush" : "TextFillColorPrimaryBrush"];
+    }
+
+    private void SetDot(string brush) =>
+        LiveDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[brush];
+
+    private void OnHistorySizeChanged(object sender, SizeChangedEventArgs e) => DrawHistory(ScaleKbps());
+
+    /// <summary>
+    /// Draws the last two minutes as steps: the adaptive control switches between tiers, so a
+    /// sloped line between two samples would show rates that were never played.
+    /// </summary>
+    private void DrawHistory(int scale)
+    {
+        double width = HistoryCanvas.ActualWidth, height = HistoryCanvas.ActualHeight;
+        var points = new Microsoft.UI.Xaml.Media.PointCollection();
+        if (width <= 0 || height <= 0 || scale <= 0 || s_history.Count == 0)
+        {
+            HistoryLine.Points = points;
+            HistoryCeiling.Visibility = Visibility.Collapsed;
+            return;
+        }
+        DateTime now = DateTime.UtcNow;
+        double Y(int kbps) => height - 2 - (height - 4) * Math.Clamp(kbps / (double)scale, 0, 1);
+        double X(DateTime at) => width * (1 - Math.Clamp((now - at).TotalSeconds / HistorySeconds, 0, 1));
+        double? previous = null;
+        foreach (var (at, kbps) in s_history)
+        {
+            double x = X(at), y = Y(kbps);
+            if (previous is double last) points.Add(new Windows.Foundation.Point(x, last));
+            points.Add(new Windows.Foundation.Point(x, y));
+            previous = y;
+        }
+        if (previous is double end) points.Add(new Windows.Foundation.Point(width, end));
+        HistoryLine.Points = points;
+        if (s_lastCeiling > 0)
+        {
+            double y = Y(s_lastCeiling);
+            HistoryCeiling.X1 = 0; HistoryCeiling.X2 = width;
+            HistoryCeiling.Y1 = HistoryCeiling.Y2 = y;
+            HistoryCeiling.Visibility = Visibility.Visible;
+        }
+        else HistoryCeiling.Visibility = Visibility.Collapsed;
+    }
+
     /// <summary>
     /// Reads what the driver negotiated with the earbud. The service publishes the capability set
     /// it negotiated, so the lists are built from exactly what the encoder will be allowed to use.
+    /// The answer only depends on the set and the MTU, so it is cached.
     /// </summary>
-    private async Task ReadCapabilitiesAsync(LhdcDevice device, JsonObject audio)
+    private static async Task<Capabilities> ReadCapabilitiesAsync(LhdcDevice device, JsonObject audio)
     {
-        var backend = LhdcCompanion.Backend;
-        _capabilities = audio["peer_capabilities"]?.GetValue<string>() ?? "";
-        _mediaMtu = audio["media_mtu"]?.GetValue<int>() ?? 0;
-        _maxKbps = 0;
-        _allowedRates = [];
-        _allowedDepths = [];
-        _bitratesByRate = [];
-        // Without a capability set the driver has not negotiated with the earbud yet: the lists
-        // that are built from it are the fallback table, not the earbud's own capabilities.
-        _capabilitiesMissing = _capabilities.Length == 0;
-        if (_capabilities.Length == 0) return;
+        string hex = audio["peer_capabilities"]?.GetValue<string>() ?? "";
+        int mtu = audio["media_mtu"]?.GetValue<int>() ?? 0;
+        if (hex.Length == 0) return Capabilities.None;
+        string key = $"{device.Instance}|{hex}|{mtu}";
+        if (s_options.TryGetValue(key, out var cached)) return cached;
         // The media MTU narrows the result: the encoder cannot split a frame, so a single frame
         // that does not fit into the negotiated payload is not offered at all. Without a known
         // MTU only the earbud's own ceiling applies.
-        var options = await backend.ProfileOptionsAsync(device.Instance, _capabilities, _mediaMtu);
+        var options = await LhdcCompanion.Backend.ProfileOptionsAsync(device.Instance, hex, mtu);
         var rates = options["rates"]?.AsArray();
-        _allowedRates = rates?.Select(r => r!["sample_rate"]!.GetValue<int>()).ToArray() ?? [];
-        _allowedDepths = options["bits"]?.AsArray().Select(b => b!.GetValue<int>()).ToArray() ?? [];
-        _bitratesByRate = rates?.ToDictionary(
-            r => r!["sample_rate"]!.GetValue<int>(),
-            r => r!["bitrates"]?.AsArray().Select(b => b!.GetValue<int>()).ToArray() ?? []) ?? [];
-        _maxKbps = options["max_kbps"]?.GetValue<int>() ?? 0;
+        var caps = new Capabilities(hex, mtu, options["max_kbps"]?.GetValue<int>() ?? 0,
+            rates?.Select(r => r!["sample_rate"]!.GetValue<int>()).ToArray() ?? [],
+            options["bits"]?.AsArray().Select(b => b!.GetValue<int>()).ToArray() ?? [],
+            rates?.ToDictionary(
+                r => r!["sample_rate"]!.GetValue<int>(),
+                r => r!["bitrates"]?.AsArray().Select(b => b!.GetValue<int>()).ToArray() ?? []) ?? []);
+        s_options[key] = caps;
+        return caps;
     }
 
     private void UpdateHiRes()
@@ -476,27 +697,16 @@ public sealed partial class LhdcSettings : UserControl
     private static string? Text(JsonNode? node, string key) =>
         node is JsonObject obj && obj[key] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
-    /// <summary>A numeric field of a backend result; null when it is missing or not a number.</summary>
-    private static int? Number(JsonNode? node)
-    {
-        if (node is not JsonValue value) return null;
-        try { return value.GetValue<int>(); }
-        catch (Exception ex) when (ex is InvalidOperationException or FormatException) { }
-        try { return (int)value.GetValue<double>(); }
-        catch (Exception ex) when (ex is InvalidOperationException or FormatException) { }
-        return null;
-    }
-
     private async void OnDeviceChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_syncing)
         {
             _negotiated = false;
-            await Operate(() => ReadStatus());
+            await Read(() => ReadStatus());
         }
         Sync();
     }
-    private async void OnRefresh(object sender, RoutedEventArgs e) => await Operate(RefreshDevices);
+    private async void OnRefresh(object sender, RoutedEventArgs e) => await Read(RefreshDevices);
     private async void OnApply(object sender, RoutedEventArgs e) => await ChangeMode(true);
     private async void OnRestore(object sender, RoutedEventArgs e) => await ChangeMode(false);
 
@@ -647,7 +857,9 @@ public sealed partial class LhdcSettings : UserControl
         {
             _capabilitiesStale = false;
             CardNotice.Show(Notice, InfoBarSeverity.Success, Loc.Get("Lhdc_Applied"));
-            await ReadStatus();
+            // A bitrate-only change leaves the mode and the negotiated capabilities as they
+            // were, so there is nothing to read again: the live panel shows the new tier.
+            OnLiveTick(_liveTimer!, null!);
             return;
         }
         // Local format validation first; the deployment probes the selected earbud's actual capabilities.
@@ -721,9 +933,13 @@ public sealed partial class LhdcSettings : UserControl
         // the capabilities to be negotiated again, so it always needs a deployment.
         if (installed.SampleRate != profile.SampleRate || installed.Bits != profile.Bits) return false;
         var backend = LhdcCompanion.Backend;
+        // The two checks do not depend on each other, so they run side by side.
+        var audioTask = backend.QueryAsync(device.Instance, "audio-status");
+        var transportTask = UsesLhdcTransportAsync(device);
         JsonObject audio;
-        try { audio = await backend.QueryAsync(device.Instance, "audio-status"); }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { return false; }
+        try { audio = await audioTask; }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { await transportTask; return false; }
+        bool onTransport = await transportTask;
         // The service has to be running for it to pick the new profile up.
         if (audio["running"]?.GetValue<bool>() != true) return false;
         // The service reports whether the current user may write the profile. A service that does
@@ -732,36 +948,33 @@ public sealed partial class LhdcSettings : UserControl
         // The earphone has to be on the LHDC transport already. A pair that still runs on the
         // Windows A2DP driver is asking for a mode change, and writing the profile would leave it
         // on that driver.
-        if (!await UsesLhdcTransportAsync(device)) return false;
+        if (!onTransport) return false;
         try { LhdcBackend.ApplyCodecProfile(profile); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { return false; }
         // The service re-reads the profile every second, so the new ceiling shows up within
-        // a moment. The tier the service plays is not the proof on its own: with the adaptive
-        // control on it plays a lower tier than the ceiling it was given, so the tier only
-        // tells whether the change was adopted when the ceiling matches it.
-        DateTime deadline = DateTime.UtcNow.AddSeconds(6);
+        // a moment. What it publishes is read in-process, so it can be checked often and the
+        // card answers as soon as the service has switched. The tier the service plays is not
+        // the proof on its own: with the adaptive control on it plays a lower tier than the
+        // ceiling it was given, so the weaker checks only count once the service has had its
+        // second to re-read the profile.
+        DateTime started = DateTime.UtcNow, deadline = started.AddSeconds(6);
         while (DateTime.UtcNow < deadline)
         {
-            await Task.Delay(1500);
-            try { audio = await backend.QueryAsync(device.Instance, "audio-status"); }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { return false; }
-            int active = audio["active_kbps"]?.GetValue<int>() ?? 0;
-            // The ceiling the service publishes: the status query carries it in the newer
-            // component builds, the registry holds it in every build that has one.
-            int? ceiling = Number(audio["ceiling_kbps"]);
-            int? published = LhdcBackend.InstalledCeiling();
+            await Task.Delay(250);
+            var live = await Task.Run(LhdcBackend.ReadLiveStatus);
+            if (live is null || !live.Running) return false;
             // The ceiling is the value the service was given: the upper limit with the
             // adaptive control on, the fixed tier with it off. Both forms fit the ceiling.
-            if (ceiling is int limit && limit == profile.Kbps) return true;
-            if (published is int reported && reported == profile.Kbps) return true;
+            if (live.CeilingKbps == profile.Kbps) return true;
+            if (DateTime.UtcNow - started < TimeSpan.FromSeconds(1.2)) continue;
             // A fixed tier has to be the tier the service plays.
-            if (!profile.Adaptive && active == profile.Kbps) return true;
+            if (!profile.Adaptive && live.ActiveKbps == profile.Kbps) return true;
             // With the adaptive control on the service may play a lower tier than the
             // ceiling it was given, so a tier at or below the new ceiling is enough.
-            if (profile.Adaptive && active > 0 && active <= profile.Kbps) return true;
+            if (profile.Adaptive && live.ActiveKbps > 0 && live.ActiveKbps <= profile.Kbps) return true;
             // A service that is running but not playing has nothing to observe yet: the
             // profile it was given is the one the next stream starts with.
-            if (active == 0 && (ceiling is null or 0) && (published is null or 0)) return true;
+            if (live.ActiveKbps == 0 && live.CeilingKbps == 0) return true;
         }
         return false;
     }
@@ -813,7 +1026,10 @@ public sealed partial class LhdcSettings : UserControl
         {
             await LhdcCompanion.UninstallAsync();
             Devices.ItemsSource = null;
-            Observed.Text = "";
+            s_devices = null;
+            s_snapshot = null;
+            s_options.Clear();
+            Commit(null);
             CardNotice.Show(Notice, InfoBarSeverity.Success, Loc.Get("Lhdc_Uninstalled"));
         });
     }

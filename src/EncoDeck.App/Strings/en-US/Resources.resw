@@ -627,6 +627,24 @@
   <data name="Lhdc_NegotiatedStale" xml:space="preserve"><value>Hi-Res is on, but the driver still holds the old capabilities</value></data>
   <data name="Lhdc_Ceiling" xml:space="preserve"><value>ceiling {0} kbps</value></data>
   <data name="Lhdc_Current" xml:space="preserve"><value>current {0} kbps</value></data>
+  <data name="Lhdc_LivePlaying" xml:space="preserve"><value>Playing over LHDC</value></data>
+  <data name="Lhdc_Manage" xml:space="preserve"><value>Manage LHDC component</value></data>
+  <data name="Lhdc_Buffer" xml:space="preserve"><value>PCM buffer</value></data>
+  <data name="Lhdc_BufferHigh" xml:space="preserve"><value>High PCM buffer usage</value></data>
+  <data name="Lhdc_Skipped" xml:space="preserve"><value>Audio skipped this stream</value></data>
+  <data name="Lhdc_RecentSkip" xml:space="preserve"><value>Total skipped · +{0:0.##} ms</value></data>
+  <data name="Lhdc_NoSample" xml:space="preserve"><value>No live buffer data</value></data>
+  <data name="Lhdc_LiveLowered" xml:space="preserve"><value>Lowered by the adaptive control (ceiling {0} kbps)</value></data>
+  <data name="Lhdc_LiveIdle" xml:space="preserve"><value>Idle: nothing is streaming over LHDC</value></data>
+  <data name="Lhdc_LiveStopped" xml:space="preserve"><value>The LHDC service is not running</value></data>
+  <data name="Lhdc_LiveNowFormat" xml:space="preserve"><value>{0:0.#} kHz · {1} bit</value></data>
+  <data name="Lhdc_LiveNext" xml:space="preserve"><value>Next stream: {0:0.#} kHz · {1} bit · {2} kbps</value></data>
+  <data name="Lhdc_LiveCeiling" xml:space="preserve"><value>Ceiling {0} kbps</value></data>
+  <data name="Lhdc_LiveAdaptiveOn" xml:space="preserve"><value>Adaptive on</value></data>
+  <data name="Lhdc_LiveAdaptiveOff" xml:space="preserve"><value>Fixed bitrate</value></data>
+  <data name="Lhdc_LiveLimit" xml:space="preserve"><value>Negotiated max {0} kbps</value></data>
+  <data name="Lhdc_LiveSteady" xml:space="preserve"><value>Last 2 min: steady at {0} kbps</value></data>
+  <data name="Lhdc_LiveRange" xml:space="preserve"><value>Last 2 min: {0}–{1} kbps, {2} switches</value></data>
   <data name="Lhdc_CapabilitiesNotNegotiated" xml:space="preserve"><value>The driver has not negotiated the earbuds' capabilities yet</value></data>
   <data name="Lhdc_Negotiating" xml:space="preserve"><value>Asking the driver to negotiate the earbuds' capabilities again…</value></data>
   <data name="Lhdc_DeviceMissing" xml:space="preserve"><value>Device not found</value></data>

@@ -599,6 +599,24 @@
   <data name="Lhdc_CapabilitiesNotNegotiated" xml:space="preserve"><value>ドライバーは未だイヤホンの能力をネゴシエートしていません</value></data>
   <data name="Lhdc_Ceiling" xml:space="preserve"><value>上限 {0} kbps</value></data>
   <data name="Lhdc_Current" xml:space="preserve"><value>現在 {0} kbps</value></data>
+  <data name="Lhdc_LivePlaying" xml:space="preserve"><value>LHDC で再生中</value></data>
+  <data name="Lhdc_Manage" xml:space="preserve"><value>LHDC コンポーネントの管理</value></data>
+  <data name="Lhdc_Buffer" xml:space="preserve"><value>PCM バッファ使用量</value></data>
+  <data name="Lhdc_BufferHigh" xml:space="preserve"><value>PCM バッファ使用量が高めです</value></data>
+  <data name="Lhdc_Skipped" xml:space="preserve"><value>今回の音声スキップ合計</value></data>
+  <data name="Lhdc_RecentSkip" xml:space="preserve"><value>スキップ合計 · +{0:0.##} ms</value></data>
+  <data name="Lhdc_NoSample" xml:space="preserve"><value>バッファ情報は未取得です</value></data>
+  <data name="Lhdc_LiveLowered" xml:space="preserve"><value>アダプティブ制御で低下中（上限 {0} kbps）</value></data>
+  <data name="Lhdc_LiveIdle" xml:space="preserve"><value>待機中: LHDC のストリームはありません</value></data>
+  <data name="Lhdc_LiveStopped" xml:space="preserve"><value>LHDC サービスが実行されていません</value></data>
+  <data name="Lhdc_LiveNowFormat" xml:space="preserve"><value>{0:0.#} kHz · {1} bit</value></data>
+  <data name="Lhdc_LiveNext" xml:space="preserve"><value>次回の再生: {0:0.#} kHz · {1} bit · {2} kbps</value></data>
+  <data name="Lhdc_LiveCeiling" xml:space="preserve"><value>上限 {0} kbps</value></data>
+  <data name="Lhdc_LiveAdaptiveOn" xml:space="preserve"><value>アダプティブ オン</value></data>
+  <data name="Lhdc_LiveAdaptiveOff" xml:space="preserve"><value>固定ビットレート</value></data>
+  <data name="Lhdc_LiveLimit" xml:space="preserve"><value>ネゴシエーション上限 {0} kbps</value></data>
+  <data name="Lhdc_LiveSteady" xml:space="preserve"><value>直近 2 分: {0} kbps で安定</value></data>
+  <data name="Lhdc_LiveRange" xml:space="preserve"><value>直近 2 分: {0}–{1} kbps、切り替え {2} 回</value></data>
   <data name="Lhdc_Device" xml:space="preserve"><value>オーディオデバイス</value></data>
   <data name="Lhdc_StandaloneLink.Content" xml:space="preserve"><value>Store 版以外をダウンロード</value></data>
   <data name="Lhdc_StoreDisabled" xml:space="preserve"><value>Store 版では LHDC を利用できません</value></data>

@@ -3,15 +3,30 @@
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:local="using:EncoDeck.App.Controls">
- <!-- Same layout as the other labs cards: title, codecs, summary, status, message bar, progress, actions, details, disclaimer, help. -->
  <Border Style="{StaticResource CardStyle}">
   <StackPanel Spacing="10">
-   <TextBlock x:Uid="Lhdc_Title" Style="{StaticResource BodyStrongTextBlockStyle}" />
-   <!-- Codecs, as the home page tags them; outlined ones are experimental upstream. -->
-   <local:WrapPanel HorizontalSpacing="6" VerticalSpacing="6" x:Uid="Lhdc_Codecs">
-    <Border Style="{StaticResource CodecBadgeStyle}"><TextBlock Text="LHDC V5" Style="{StaticResource CodecBadgeTextStyle}" /></Border>
-   </local:WrapPanel>
-   <TextBlock x:Uid="Lhdc_Summary" TextWrapping="Wrap" Style="{StaticResource SecondaryTextStyle}" />
+   <Grid ColumnSpacing="8">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+     <local:FluentIcon Symbol="pulse" FontSize="20" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+     <TextBlock x:Uid="Lhdc_Title" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"/>
+    </StackPanel>
+    <Button x:Name="Manage" Grid.Column="1" Padding="8,6" Visibility="Collapsed" Style="{StaticResource SubtleButtonStyle}">
+     <Button.Flyout>
+      <MenuFlyout Placement="BottomEdgeAlignedRight">
+       <MenuFlyoutItem x:Name="CheckUpdates" Click="OnCheckUpdates">
+        <MenuFlyoutItem.Icon><local:FluentIcon Symbol="arrow_sync"/></MenuFlyoutItem.Icon>
+       </MenuFlyoutItem>
+       <MenuFlyoutSeparator x:Name="UninstallSeparator" />
+       <MenuFlyoutItem x:Name="Uninstall" Click="OnUninstall">
+        <MenuFlyoutItem.Icon><local:FluentIcon Symbol="delete"/></MenuFlyoutItem.Icon>
+       </MenuFlyoutItem>
+      </MenuFlyout>
+     </Button.Flyout>
+     <local:FluentIcon Symbol="more_horizontal" FontSize="20"/>
+    </Button>
+   </Grid>
+   <TextBlock x:Name="Summary" x:Uid="Lhdc_Summary" TextWrapping="Wrap" Style="{StaticResource SecondaryTextStyle}" />
    <TextBlock x:Name="Status" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
    <!-- The deployment stages, while the elevated script runs. -->
    <StackPanel x:Name="DeployProgressPanel" Spacing="4" Visibility="Collapsed">
@@ -21,13 +36,51 @@
    <InfoBar x:Name="Notice" IsOpen="False" Visibility="Collapsed" />
    <HyperlinkButton x:Name="StandaloneLink" x:Uid="Lhdc_StandaloneLink" NavigateUri="https://github.com/fatpandafafat/EncoDeck-HiResRe/releases/latest" Visibility="Collapsed" Padding="0" />
    <ProgressBar x:Name="Progress" Visibility="Collapsed" Maximum="100" />
-   <local:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+   <local:WrapPanel x:Name="DownloadRow" HorizontalSpacing="8" VerticalSpacing="8">
     <Button x:Name="Download" Click="OnDownload" Style="{StaticResource AccentButtonStyle}" />
     <Button x:Name="Cancel" Click="OnCancel" Visibility="Collapsed" />
-    <Button x:Name="CheckUpdates" Click="OnCheckUpdates" Visibility="Collapsed" />
-    <Button x:Name="Uninstall" Click="OnUninstall" Visibility="Collapsed" />
    </local:WrapPanel>
    <StackPanel x:Name="Editor" Spacing="10" Visibility="Collapsed">
+    <StackPanel x:Name="LivePanel" Visibility="Collapsed" Spacing="8" Margin="0,2,0,6">
+     <Grid ColumnSpacing="8">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Ellipse x:Name="LiveDot" Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource TextFillColorDisabledBrush}" />
+      <TextBlock Grid.Column="1" x:Name="LiveState" TextWrapping="Wrap" Style="{StaticResource BodyStrongTextBlockStyle}" />
+      <TextBlock Grid.Column="2" x:Name="LiveFormat" TextAlignment="Right" TextWrapping="Wrap" VerticalAlignment="Center" Style="{StaticResource SecondaryTextStyle}" />
+     </Grid>
+     <Grid x:Name="PlayingPanel" ColumnSpacing="16" RowSpacing="6">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+       <TextBlock x:Name="LiveKbps" FontSize="30" FontWeight="SemiBold" MinWidth="72" TextAlignment="Right" />
+       <TextBlock Text="kbps" VerticalAlignment="Bottom" Margin="0,0,0,6" Style="{StaticResource SecondaryTextStyle}" />
+      </StackPanel>
+      <Grid Grid.Column="1" Height="44" VerticalAlignment="Center">
+       <Canvas x:Name="HistoryCanvas" SizeChanged="OnHistorySizeChanged">
+        <Line x:Name="HistoryCeiling" Stroke="{ThemeResource TextFillColorTertiaryBrush}" StrokeThickness="1" StrokeDashArray="3,3" Visibility="Collapsed" />
+        <Polyline x:Name="HistoryLine" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2" StrokeLineJoin="Round" />
+       </Canvas>
+      </Grid>
+      <local:WrapPanel Grid.Row="1" Grid.ColumnSpan="2" HorizontalSpacing="16" VerticalSpacing="3">
+       <TextBlock x:Name="LiveLimits" TextWrapping="Wrap" Style="{StaticResource SecondaryTextStyle}" />
+       <TextBlock x:Name="LiveRange" TextWrapping="Wrap" Style="{StaticResource SecondaryTextStyle}" />
+      </local:WrapPanel>
+      <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnSpacing="12" Margin="0,6,0,0">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+       <StackPanel Spacing="3">
+        <TextBlock x:Name="BufferLabel" Style="{StaticResource SecondaryTextStyle}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="BufferValue" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+       </StackPanel>
+       <StackPanel Grid.Column="1" Spacing="3" HorizontalAlignment="Right">
+        <TextBlock x:Name="SkipLabel" Style="{StaticResource SecondaryTextStyle}" TextWrapping="Wrap" TextAlignment="Right"/>
+        <TextBlock x:Name="SkipValue" FontSize="18" FontWeight="SemiBold" TextAlignment="Right" TextWrapping="Wrap"/>
+       </StackPanel>
+      </Grid>
+      <ProgressBar x:Name="BufferMeter" Grid.Row="3" Grid.ColumnSpan="2" Minimum="0" Maximum="1" />
+      <TextBlock Grid.Row="3" Grid.ColumnSpan="2" x:Name="MediaUnavailable" Style="{StaticResource SecondaryTextStyle}" TextWrapping="Wrap"/>
+     </Grid>
+     <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,6,0,0"/>
+    </StackPanel>
     <ComboBox x:Name="Devices" HorizontalAlignment="Stretch" DisplayMemberPath="Label" SelectionChanged="OnDeviceChanged" />
     <!-- Ear-side switch: it decides which sample rates and bitrates the earbud advertises to
          Windows, so it has to be on before anything above 400 kbps can be applied. -->
@@ -46,7 +99,12 @@
      <ComboBox x:Name="Bitrate" Grid.Column="2" DisplayMemberPath="Label" HorizontalAlignment="Stretch" SelectionChanged="OnBitrateChanged" />
     </Grid>
     <CheckBox x:Name="Adaptive" />
-    <TextBlock x:Name="Observed" TextWrapping="Wrap" Style="{StaticResource SecondaryTextStyle}" />
+    <!-- A grid, not a horizontal stack: the note has to wrap. -->
+    <Grid ColumnSpacing="8">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <ProgressRing x:Name="Reading" Width="14" Height="14" MinWidth="0" MinHeight="0" VerticalAlignment="Top" Margin="0,1,0,0" IsActive="False" Visibility="Collapsed" />
+     <TextBlock x:Name="Observed" Grid.Column="1" TextWrapping="Wrap" Style="{StaticResource SecondaryTextStyle}" />
+    </Grid>
     <local:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
      <Button x:Name="Apply" Click="OnApply" Style="{StaticResource AccentButtonStyle}" />
      <Button x:Name="Restore" Click="OnRestore" />

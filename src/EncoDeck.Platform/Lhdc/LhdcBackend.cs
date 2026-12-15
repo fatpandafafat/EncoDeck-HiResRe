@@ -42,6 +42,15 @@ public sealed record LhdcProfile(int SampleRate = 48000, int Bits = 24, int Kbps
 /// <summary>The profile the LHDC service currently runs with, as installed in the registry.</summary>
 public sealed record LhdcInstalledProfile(int SampleRate, int Bits, int Kbps, bool Adaptive);
 
+/// <summary>
+/// What the LHDC service plays right now, as it publishes it. Zero values mean idle: the service
+/// clears the bitrate, the format and the ceiling when the stream stops.
+/// </summary>
+public sealed record LhdcLiveStatus(bool Running, int ActiveKbps, int SampleRate, int Bits, int CeilingKbps)
+{
+    public bool Playing => Running && ActiveKbps > 0;
+}
+
 /// <summary>One stage of the LHDC deployment, as the deployment script reports it.</summary>
 /// <param name="Stage">The stage's stable identifier (e.g. "negotiate", "done", "failed").</param>
 /// <param name="Detail">A human-readable description of the stage.</param>
@@ -151,6 +160,68 @@ public sealed class LhdcBackend(string packageRoot, string resultsDirectory)
         }
         finally { RegCloseKey(key); }
     }
+
+    /// <summary>
+    /// What the LHDC service is playing right now, read in-process. The service publishes these
+    /// values in the registry itself, so reading them needs no backend process, no Bluetooth query
+    /// and no device enumeration, and a panel can follow them every second without cost. This is
+    /// the same data the backend's <c>active-bitrate</c> query returns.
+    /// </summary>
+    /// <returns>Null when LHDC is not installed or the values cannot be read.</returns>
+    public static LhdcLiveStatus? ReadLiveStatus()
+    {
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\LHDC-Win", writable: false);
+            if (key is null) return null;
+            static int Dword(RegistryKey key, string name) => key.GetValue(name) is int value ? value : 0;
+            bool running = ServiceRunning("LHDC-Win");
+            // A service that is not running has no live stream: whatever it published last is stale.
+            if (!running) return new LhdcLiveStatus(false, 0, 0, 0, 0);
+            return new LhdcLiveStatus(true, Dword(key, "ActiveBitrate"), Dword(key, "ActiveSampleRate"),
+                Dword(key, "ActiveBits"), Dword(key, "ActiveCeilingKbps"));
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+
+    private static bool ServiceRunning(string name)
+    {
+        IntPtr manager = OpenSCManagerW(null, null, ScManagerConnect);
+        if (manager == IntPtr.Zero) return false;
+        try
+        {
+            IntPtr service = OpenServiceW(manager, name, ServiceQueryStatus);
+            if (service == IntPtr.Zero) return false;
+            try { return QueryServiceStatus(service, out var status) && status.CurrentState == ServiceStateRunning; }
+            finally { CloseServiceHandle(service); }
+        }
+        finally { CloseServiceHandle(manager); }
+    }
+
+    private const int ScManagerConnect = 0x0001, ServiceQueryStatus = 0x0004, ServiceStateRunning = 4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ServiceStatus
+    {
+        public int ServiceType, CurrentState, ControlsAccepted, Win32ExitCode, ServiceSpecificExitCode, CheckPoint, WaitHint;
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr OpenSCManagerW(string? machine, string? database, int access);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr OpenServiceW(IntPtr manager, string name, int access);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryServiceStatus(IntPtr service, out ServiceStatus status);
+
+    [DllImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseServiceHandle(IntPtr handle);
 
     private const int KeyQueryValue = 0x0001, KeySetValue = 0x0002;
     private const int RegistryBinary = 3, RegistryDword = 4;

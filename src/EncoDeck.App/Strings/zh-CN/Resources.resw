@@ -627,6 +627,24 @@
   <data name="Lhdc_NegotiatedStale" xml:space="preserve"><value>耳机 Hi-Res 已开启，但驱动缓存的还是旧能力</value></data>
   <data name="Lhdc_Ceiling" xml:space="preserve"><value>上限 {0} kbps</value></data>
   <data name="Lhdc_Current" xml:space="preserve"><value>当前 {0} kbps</value></data>
+  <data name="Lhdc_LivePlaying" xml:space="preserve"><value>正在通过 LHDC 播放</value></data>
+  <data name="Lhdc_Manage" xml:space="preserve"><value>管理 LHDC 组件</value></data>
+  <data name="Lhdc_Buffer" xml:space="preserve"><value>PCM 缓冲占用</value></data>
+  <data name="Lhdc_BufferHigh" xml:space="preserve"><value>PCM 缓冲占用偏高</value></data>
+  <data name="Lhdc_Skipped" xml:space="preserve"><value>本次累计丢音</value></data>
+  <data name="Lhdc_RecentSkip" xml:space="preserve"><value>累计丢音 · 新增 {0:0.##} ms</value></data>
+  <data name="Lhdc_NoSample" xml:space="preserve"><value>暂无实时缓冲数据</value></data>
+  <data name="Lhdc_LiveLowered" xml:space="preserve"><value>自适应码率已降档（上限 {0} kbps）</value></data>
+  <data name="Lhdc_LiveIdle" xml:space="preserve"><value>空闲：当前没有 LHDC 音频流</value></data>
+  <data name="Lhdc_LiveStopped" xml:space="preserve"><value>LHDC 服务未运行</value></data>
+  <data name="Lhdc_LiveNowFormat" xml:space="preserve"><value>{0:0.#} kHz · {1} bit</value></data>
+  <data name="Lhdc_LiveNext" xml:space="preserve"><value>下次播放：{0:0.#} kHz · {1} bit · {2} kbps</value></data>
+  <data name="Lhdc_LiveCeiling" xml:space="preserve"><value>上限 {0} kbps</value></data>
+  <data name="Lhdc_LiveAdaptiveOn" xml:space="preserve"><value>自适应开启</value></data>
+  <data name="Lhdc_LiveAdaptiveOff" xml:space="preserve"><value>固定码率</value></data>
+  <data name="Lhdc_LiveLimit" xml:space="preserve"><value>协商最高 {0} kbps</value></data>
+  <data name="Lhdc_LiveSteady" xml:space="preserve"><value>近 2 分钟：稳定在 {0} kbps</value></data>
+  <data name="Lhdc_LiveRange" xml:space="preserve"><value>近 2 分钟：{0}–{1} kbps，切换 {2} 次</value></data>
   <data name="Lhdc_CapabilitiesNotNegotiated" xml:space="preserve"><value>驱动尚未协商到耳机能力</value></data>
   <data name="Lhdc_Negotiating" xml:space="preserve"><value>正在让驱动重新协商耳机能力…</value></data>
   <data name="Lhdc_DeviceMissing" xml:space="preserve"><value>未找到该设备</value></data>

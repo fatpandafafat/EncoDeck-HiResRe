@@ -4,6 +4,36 @@
 
 This file records the user-visible changes of every EncoDeck version (Keep a Changelog, Semantic Versioning). Since 1.15.0 each version lists the Chinese notes first and the English ones below the divider.
 
+## [1.19.1-beta.4-hires] - 2026-12-15 · 同步上游 1.19.1-beta.4 / Sync upstream 1.19.1-beta.4
+
+- 实验室实时显示 LHDC PCM 缓冲和跳过音频的时长。检查更新和卸载移入更多操作菜单。
+- LHDC 组件更新至 0.8.8-r30，缩短自适应码率回升等待时间。
+
+## [1.19.1-beta.4] - 2026-12-13 · 小米 / Redmi 双连时优先使用手机 App / Phone app priority for Xiaomi and Redmi multipoint
+
+### 修复
+
+- 针对 Redmi Buds 8 Pro 双连时小米耳机 App 反复显示断开的问题，EncoDeck 首次检测到双连已开启后会立即释放控制通道，并记住这副耳机的状态。之后启动或重连时不再自动打开控制通道，也不再主动维持小米 / Redmi 耳机的低功耗蓝牙连接（[#26](https://github.com/TIANLI0/EncoDeck/issues/26)）。
+- 需要在电脑上操作时，在主页或快捷面板点击“读取耳机设置”。操作期间手机 App 可能短暂断开，操作结束后会立即释放通道。如果已在手机上关闭双连，手动读取一次即可恢复自动读取。此改动仍待真机验证。
+
+---
+
+### Fixed
+
+- To reduce Xiaomi Earbuds app disconnects on REDMI Buds 8 Pro, EncoDeck releases control as soon as it detects multipoint and remembers the setting per device. Subsequent launches and reconnects skip automatic control connections. EncoDeck also leaves Xiaomi and Redmi Bluetooth LE links to Windows ([#26](https://github.com/TIANLI0/EncoDeck/issues/26)).
+- Select “Read settings” on Home or the quick panel to use PC controls. The phone app may disconnect briefly during an operation. EncoDeck releases control immediately afterward. If you turn off multipoint on your phone, read settings once to restore automatic reads. Hardware verification is pending.
+
+## [1.19.1-beta.3] - 2026-12-11 · Sony WH-CH720N 控制连接修复 / Sony WH-CH720N control connection fix
+
+### 修复
+
+- Sony WH-CH720N 已通过经典蓝牙连接，但 WinRT 无法解析 RFCOMM 控制通道时，EncoDeck 会通过 Winsock 按服务 UUID 连接，以恢复电量读取、降噪与其他耳机控制（[#28](https://github.com/TIANLI0/EncoDeck/issues/28)）。
+
+---
+
+### Fixed
+
+- EncoDeck now tries Winsock with the service UUID when the Sony WH-CH720N is connected over Classic Bluetooth and WinRT cannot resolve the RFCOMM control channel. This addresses unavailable battery readings, noise control, and other headset settings ([#28](https://github.com/TIANLI0/EncoDeck/issues/28)).
 ## [1.19.1-beta.2-hires] - 2026-12-10 · 同步上游 1.19.1-beta.2 / Sync upstream 1.19.1-beta.2
 
 ### 改进
